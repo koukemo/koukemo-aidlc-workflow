@@ -737,6 +737,8 @@ export async function executionRequest(
  * - 検証（Verification の against）のない判定基準
  * - 検証（Verification の evaluates）されていない単位の変更（artifactKind: source-change）
  * - 判定基準（has_criterion）のない Goal
+ * - Goal へつながらない（derived_from）要求（artifactKind: requirement、K2.1）
+ * - Goal を追わない（pursues）計画（K2.3）
  */
 export async function traceReport(ledger: string, proposalsDir: string) {
   const base = await packageReader.readGraphPackage(ledger);
@@ -751,19 +753,24 @@ export async function traceReport(ledger: string, proposalsDir: string) {
       if (!latest.has(key) || Date.parse(proposal.proposedAt) > Date.parse(latest.get(key).proposedAt)) latest.set(key, proposal);
     }
   }
-  const proposed: Element[] = [...latest.values()].flatMap((p) => p.candidateElements ?? []);
+  // 手で adopt した提案はファイルが残るので、台帳に既にある要素は提案の側から除く
+  const inLedger = new Set(base.elements.map((e: Element) => e.id));
+  const proposed: Element[] = [...latest.values()].flatMap((p) => p.candidateElements ?? []).filter((e: Element) => !inLedger.has(e.id));
   const label = (e: Element) => {
     const context = e.extensions?.[AIDLC_EXTENSION];
     const ref = context?.key ? `${context.stage}${context.unit ? `:${context.unit}` : ""}/${context.key}` : e.id;
-    const text = (e.attributes as any)?.statement ?? (e.attributes as any)?.evaluationRule ?? (e.attributes as any)?.uri ?? "";
+    const text = (e.attributes as any)?.statement ?? (e.attributes as any)?.evaluationRule ?? (e.attributes as any)?.uri ?? (e.attributes as any)?.actions ?? "";
     return { id: e.id, ref, text: String(text).slice(0, 120) };
   };
   // 関係の行き先・起点の集合。採択済みだけのものと、提案中を含むものを分ける
-  const ends = (elements: Element[], predicate: string, side: "source" | "target") =>
-    new Set(elements.filter((e) => e.kind === "relation" && (e.attributes as any)?.predicate === predicate).map((e) => (e.attributes as any)[side]));
-  const check = (entities: Element[], predicate: string, side: "source" | "target") => {
-    const byApproved = ends(approved, predicate, side);
-    const withProposed = ends([...approved, ...proposed], predicate, side);
+  // other を渡すと、反対の端がその型の要素である関係だけを数える
+  const typeOf = new Map([...approved, ...proposed].map((e) => [e.id, e.type]));
+  const ends = (elements: Element[], predicate: string, side: "source" | "target", other?: string) =>
+    new Set(elements.filter((e) => e.kind === "relation" && (e.attributes as any)?.predicate === predicate
+      && (!other || typeOf.get((e.attributes as any)[side === "source" ? "target" : "source"]) === other)).map((e) => (e.attributes as any)[side]));
+  const check = (entities: Element[], predicate: string, side: "source" | "target", other?: string) => {
+    const byApproved = ends(approved, predicate, side, other);
+    const withProposed = ends([...approved, ...proposed], predicate, side, other);
     return {
       missing: entities.filter((e) => !withProposed.has(e.id)).map(label),
       onlyProposed: entities.filter((e) => !byApproved.has(e.id) && withProposed.has(e.id)).map(label),
@@ -774,15 +781,20 @@ export async function traceReport(ledger: string, proposalsDir: string) {
   const criteria = check(entities("core.criterion"), "against", "target");
   const changes = check(entities("core.artifact", (e) => (e.attributes as any)?.artifactKind === "source-change"), "evaluates", "target");
   const goals = check(entities("core.goal"), "has_criterion", "source");
+  const requirements = check(entities("core.artifact", (e) => (e.attributes as any)?.artifactKind === "requirement"), "derived_from", "source", "core.goal");
+  const plans = check(entities("core.plan"), "pursues", "source", "core.goal");
   const findings = [
     ...criteria.missing.map((e) => `判定基準 ${e.ref} に検証がありません: ${e.text}`),
     ...changes.missing.map((e) => `単位の変更 ${e.ref} を確かめた検証がありません: ${e.text}`),
     ...goals.missing.map((e) => `Goal ${e.ref} に判定基準がありません: ${e.text}`),
+    ...requirements.missing.map((e) => `要求 ${e.ref} がどの Goal にもつながりません（理由は koukemo-requirement-goal-links を確かめる）: ${e.text}`),
+    ...plans.missing.map((e) => `計画 ${e.ref} が追う Goal がありません: ${e.text}`),
   ];
   return {
     pass: findings.length === 0, findings, findings_count: findings.length,
     criteria_without_verification: criteria.missing, artifacts_without_verification: changes.missing, goals_without_criteria: goals.missing,
-    satisfied_only_by_proposals: [...criteria.onlyProposed, ...changes.onlyProposed, ...goals.onlyProposed],
+    requirements_without_goal: requirements.missing, plans_without_goal: plans.missing,
+    satisfied_only_by_proposals: [criteria, changes, goals, requirements, plans].flatMap((c) => c.onlyProposed),
     counted: { approved: approved.length, proposed: proposed.length, proposals: latest.size },
   };
 }

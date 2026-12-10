@@ -588,6 +588,35 @@ describe("追跡の点検（K3.3）", () => {
     expect(after.findings_count).toBe(2);
   });
 
+  test("Goal へつながらない要求と、Goal を追わない計画を挙げる（K2.1・K2.3）", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    await adopt(ledger, (await propose(ledger, ideation(), proposals)).path);
+    await adopt(ledger, (await propose(ledger, {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "requirements-analysis", workUnit: "K2.1" },
+      elements: [
+        { key: "FR1", type: "core.artifact", attributes: { artifactKind: "requirement", uri: "r.md#FR1" } },
+        { key: "NFR1", type: "core.artifact", attributes: { artifactKind: "requirement", uri: "r.md#NFR1" } },
+        { relation: "derived_from", source: "FR1", target: "approval-handoff/G1" },
+        // Goal 以外への derived_from は数えない
+        { relation: "derived_from", source: "NFR1", target: "FR1" },
+      ],
+    }, proposals)).path);
+    await propose(ledger, {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "delivery-planning", workUnit: "K2.3" },
+      elements: [
+        { key: "P1", type: "core.plan", attributes: { actions: "Bolt 1" } },
+        { key: "P2", type: "core.plan", attributes: { actions: "Bolt 2" } },
+        { relation: "pursues", source: "P1", target: "approval-handoff/G1" },
+      ],
+    }, proposals);
+    await rm(join(proposals, "adopted"), { recursive: true, force: true });
+    const report = await traceReport(ledger, proposals);
+    expect(report.requirements_without_goal.map((e: any) => e.ref)).toEqual(["requirements-analysis/NFR1"]);
+    expect(report.plans_without_goal.map((e: any) => e.ref)).toEqual(["delivery-planning/P2"]);
+    expect(report.satisfied_only_by_proposals.map((e: any) => e.ref)).toContain("delivery-planning/P1");
+    expect(report.findings.some((f: string) => f.includes("requirements-analysis/NFR1"))).toBe(true);
+  });
+
   test("センサーは台帳がなければ 127、あれば JSON を出す", async () => {
     const project = join(work, "sensor-project");
     const sensor = join(import.meta.dir, "..", "tools", "aidlc-sensor-koukemo-trace.ts");
@@ -681,6 +710,11 @@ describe("追記とステージの本文にある提案の要求の例", () => {
         const actors = JSON.parse(await readFile(join(ledger, "koukemo-ledger.json"), "utf8")).actors;
         const execution = await executionRequest(join(project, "source-manifest.json"), { base: project, agent: actors.agent });
         await adopt(ledger, (await propose(ledger, execution.request, proposals)).path);
+      }
+      // 判断の捕捉は計画（K2.3）へ governs でつなぐので、delivery-planning の例も先に採択する
+      if (stage === "koukemo-decision-capture") {
+        const plans = examples.find(([, other]) => JSON.parse(other).aidlc.stage === "delivery-planning")!;
+        await adopt(ledger, (await propose(ledger, JSON.parse(plans[1]), proposals, { baseDir: requests })).path);
       }
       const { path, proposal } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
       if (proposal.aidlc.stage === "approval-handoff") {
