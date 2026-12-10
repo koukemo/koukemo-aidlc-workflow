@@ -28,7 +28,8 @@ default locations; the person can move the ledger later.
 3. Run `{{INVOKE}} koukemo-ledger adopt-approved`. When a workflow resumes, it
    adopts the proposals whose stage was approved at its gate since the last
    run; it never adopts a proposal the person did not approve. Its result
-   goes under `## Status`. On a new workflow it finds nothing to do.
+   goes under `## Status`, including any stage under `needs_reapproval`
+   (approved without a proposal made after its change request). On a new workflow it finds nothing to do.
 4. Write `koukemo-ledger-manifest` to this stage's engine-resolved record dir,
    filling every section of its template from the JSON: `## Ledger` (`ledger`,
    `proposals` as project-relative paths, and `created`), `## Morivyx`

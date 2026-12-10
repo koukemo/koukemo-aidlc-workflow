@@ -292,6 +292,15 @@ describe("adopt-approved（承認ゲートと採択）", () => {
     expect(result.pending).toHaveLength(1);
     expect(result.adopted).toHaveLength(0);
     expect(await snapshot(ledger)).toEqual(before);
+    // 承認の後に出した提案は、もう一度ゲートで承認されるまで採択されないと知らせる
+    expect(result.needs_reapproval).toEqual([{ stage: "intent-capture", reason: "proposed_after_approval", approvedAt: at(5).replace(/\.\d+Z$/, "Z") }]);
+  });
+
+  test("ゲートの結果がまだない提案だけなら、needs_reapproval は空", async () => {
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const result = await adoptApproved(ledger, proposals, []);
+    expect(result.pending).toHaveLength(1);
+    expect(result.needs_reapproval).toEqual([]);
   });
 
   test("提案の後に承認されたら採択し、承認者は人、時刻は承認の時刻", async () => {
@@ -319,6 +328,19 @@ describe("adopt-approved（承認ゲートと採択）", () => {
     expect(result.adopted).toHaveLength(0);
     expect(await snapshot(ledger)).toEqual(before);
     expect(await Bun.file(join(proposals, "rejected", basename(path))).exists()).toBe(true);
+    // 直したあと提案し直さずに承認したので、直した内容は台帳に入らないと知らせる
+    expect(result.needs_reapproval).toEqual([{ stage: "intent-capture", reason: "approved_without_proposal", approvedAt: at(30).replace(/\.\d+Z$/, "Z") }]);
+  });
+
+  test("差し戻しの後に提案し直してから承認すれば、直した提案を採択し、知らせない", async () => {
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(25) });
+    const result = await adoptApproved(ledger, proposals, [
+      gate("GATE_REJECTED", 20, ["intent-capture"]), gate("GATE_APPROVED", 30, ["intent-capture"]),
+    ]);
+    expect(result.superseded).toHaveLength(1);
+    expect(result.adopted).toHaveLength(1);
+    expect(result.needs_reapproval).toEqual([]);
   });
 
   test("同じステージの古い提案は採択せず、最新の提案だけを採択する", async () => {

@@ -82,6 +82,11 @@ Do this after the assumptions are resolved, so the map reads the final
    the request and run it again. If the ledger is missing, say so in one line
    and continue: the map is still this stage's output.
 
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
+
 ## fragment: before-step:7
 
 ### Step (koukemo): Ask whether any Goal is a solution (K1.1)

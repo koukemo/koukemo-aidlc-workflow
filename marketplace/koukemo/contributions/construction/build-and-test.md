@@ -22,7 +22,10 @@ fragments:
 
 Run `{{INVOKE}} koukemo-ledger adopt-approved`, so the execution records the
 person approved at code generation are in the ledger; report in one line what
-it adopted and name any proposal under `failed`. If the ledger is missing,
+it adopted and name any proposal under `failed`.
+For each stage under `needs_reapproval`, tell the person that its revised
+work is not in the ledger: it was approved without a proposal made after the
+change request, so it needs a new proposal and another approval. If the ledger is missing,
 continue.
 
 ## fragment: before-step:11
@@ -73,3 +76,8 @@ After the Target Verification Matrix is final:
    `REQUEST_INVALID` or `PROPOSAL_INVALID`, fix the request; then run it again.
    If the ledger has no criteria yet (the ideation proposal was not approved),
    say so in one line and write the record without a proposal.
+
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.

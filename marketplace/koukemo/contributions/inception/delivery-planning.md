@@ -44,6 +44,11 @@ so in one line and propose the plans alone. On `PROPOSAL_INVALID`, fix the
 request and run it again. If the ledger is missing, say so in one line and
 continue.
 
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
+
 ## fragment: before-step:7
 
 ### Step (koukemo): Show the plans and their Goals (K2.3)

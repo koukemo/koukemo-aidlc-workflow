@@ -565,6 +565,8 @@ type AdoptOutcome = { proposal: string; stage: string; unit?: string; proposedAt
  * - ゲートの結果がまだなければ、そのまま残す
  * 採択は提案の古い順に行う。台帳が提案の後に進んでいても、要素がすべて新規作成なら基にする版を付け替えて採択する。
  * 失敗した提案は残して報告する。
+ * 差し戻しの後に直して承認したのに、直した内容の提案が承認の前に無いステージは needs_reapproval で知らせる
+ * （差し戻し前の提案は差し戻され、承認の後の提案は承認されていないので、どちらも採択しない）。
  */
 export async function adoptApproved(ledger: string, proposalsDir: string, gateEvents: GateEvent[]) {
   const root = resolve(proposalsDir);
@@ -598,7 +600,10 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
     adopted: [] as Array<AdoptOutcome & { revision: string; approvedAt: string }>,
     pending: [] as AdoptOutcome[], rejected: [] as AdoptOutcome[], superseded: [] as AdoptOutcome[],
     failed: [] as Array<AdoptOutcome & { error: string }>,
+    needs_reapproval: [] as Array<{ stage: string; unit?: string; reason: "approved_without_proposal" | "proposed_after_approval"; approvedAt: string }>,
   };
+  const gatesOf = (item: (typeof proposals)[number]) =>
+    gateEvents.filter((e) => e.stages.includes(item.stage) && (!e.unit || e.unit === item.unit));
   const outcome = (item: (typeof proposals)[number]): AdoptOutcome =>
     ({ proposal: item.file, stage: item.stage, ...(item.unit ? { unit: item.unit } : {}), proposedAt: item.proposedAt });
   for (const item of [...proposals].sort((a, b) => Date.parse(a.proposedAt) - Date.parse(b.proposedAt))) {
@@ -622,9 +627,25 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
       .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))[0];
     if (!gate) {
       result.pending.push(outcome(item));
+      const approvedBefore = gatesOf(item)
+        .filter((e) => e.event === "GATE_APPROVED" && seconds(e.timestamp) < seconds(item.proposedAt))
+        .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0];
+      if (approvedBefore) {
+        result.needs_reapproval.push({
+          stage: item.stage, ...(item.unit ? { unit: item.unit } : {}), reason: "proposed_after_approval", approvedAt: approvedBefore.timestamp,
+        });
+      }
     } else if (gate.event === "GATE_REJECTED") {
       await move(item.file, "rejected");
       result.rejected.push(outcome(item));
+      const approvedLater = gatesOf(item)
+        .filter((e) => e.event === "GATE_APPROVED" && seconds(e.timestamp) > seconds(gate.timestamp))
+        .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))[0];
+      if (approvedLater) {
+        result.needs_reapproval.push({
+          stage: item.stage, ...(item.unit ? { unit: item.unit } : {}), reason: "approved_without_proposal", approvedAt: approvedLater.timestamp,
+        });
+      }
     } else {
       try {
         const done = await adopt(ledger, join(root, item.file), {

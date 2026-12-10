@@ -22,7 +22,9 @@ fragments:
 Run `{{INVOKE}} koukemo-ledger adopt-approved`. It adopts only proposals whose
 stage (or unit) the person approved at its gate, such as the verification
 record from build-and-test; report in one line what it adopted and name any
-proposal under `failed`. If the ledger is missing, continue.
+proposal under `failed`. For each stage under `needs_reapproval`, tell the person that its revised
+work is not in the ledger: it was approved without a proposal made after the
+change request, so it needs a new proposal and another approval. If the ledger is missing, continue.
 
 ## fragment: before-step:4
 

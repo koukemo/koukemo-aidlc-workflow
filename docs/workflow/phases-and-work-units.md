@@ -31,7 +31,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。K1.1・K1.2の要求は`adoptedWith: approval-handoff`を持ち、単独では採択されません。
 
-採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに呼びます。学びの振り返りの提案は、次のintentの構想の提案に取り込まれ、そのゲートの承認で一緒に採択されます（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)）。
+採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。差し戻しの後にステージを直したら、ゲートの前に提案し直します。直したあと提案し直さずに承認したステージは、`needs_reapproval`として知らせます（差し戻し前の提案は差し戻され、承認の後の提案はまだ承認されていないため、どちらも採択しません）。`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに呼びます。学びの振り返りの提案は、次のintentの構想の提案に取り込まれ、そのゲートの承認で一緒に採択されます（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)）。
 
 フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
 
@@ -173,7 +173,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 実現方法 | 追記：`code-generation`（単位ごと） |
 | 成果物 | `koukemo-execution-record`（実行主体、入力、生成した成果物のパスと検査値、変更全体の検査値、コミット） |
 | 台帳への提案 | Execution（実行主体は台帳のAIのActor）、単位の変更全体のArtifact（`produces`）、ファイルごとのArtifact（`derived_from`）。中身は写さず、プロジェクトからの相対パスとSHA-256だけを残す |
-| 実装 | `aidlc koukemo-ledger record-execution --manifest <source-manifest.json>`。上流が単位ごとに書く`source-manifest.json`のパスから、道具が検査値を計算する（AIに計算させない）。手順6（レビューと完了の報告）の前に追記し、手順1の前に`adopt-approved`を呼ぶ |
+| 実装 | `aidlc koukemo-ledger record-execution --manifest <source-manifest.json>`。上流が単位ごとに書く`source-manifest.json`のパスから、道具が検査値を計算する（AIに計算させない）。手順6（レビューと完了の報告）の前に追記し、手順4の前（計画の承認の後）に`adopt-approved`を呼ぶ。計画の承認前は、上流のフックがファイルを変えるコマンドを止めるため |
 | 単位とゲート | 提案は単位ごと。単位のゲートは同じ単位の提案だけを、ステージ全体のゲートはすべての単位の提案を承認する |
 | 記録しないもの | AIの思考過程、会話の全文、ファイルの中身。削除したパスと別のリポジトリのパスは検査値なしで成果物に書く |
 
