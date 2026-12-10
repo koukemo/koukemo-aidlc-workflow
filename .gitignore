@@ -8,3 +8,6 @@ dist-release/
 # 同梱した Morivyx kernel が実行時に読む yaml（scripts/vendor-morivyx.sh が生成）
 !plugins/koukemo/tools/koukemo-vendor/node_modules/
 !plugins/koukemo/tools/koukemo-vendor/node_modules/yaml/dist/
+# 配布用の build にも同じ yaml を含める（scripts/build-marketplace.sh が生成。ADR-0007）
+!marketplace/koukemo/tools/koukemo-vendor/node_modules/
+!marketplace/koukemo/tools/koukemo-vendor/node_modules/yaml/dist/
