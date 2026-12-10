@@ -37,7 +37,12 @@ Claude Codeで`/aidlc`を実行し、何を作るかを書きます。スコー�
 | `scope-definition` | K1.2 | すべてのGoalに、ほかの人でも判定できる基準がある |
 | `approval-handoff` | K1.3 | 退けた案に「やらない」がある。まとめた提案のパスが示される |
 | `koukemo-decision-capture` | K2.2 | 冒頭の`adopt-approved`で構想の提案が採択される。記録する判断を選ばされる。小さすぎる判断が候補にない |
-| 構築・運用 | （P3・P4で実装） | 上流の手順どおりに進む |
+| `requirements-analysis` | K2.1 | 冒頭の`adopt-approved`で構想のGoalが入る。`koukemo-requirement-goal-links`で、つながらない要求に理由がある |
+| `delivery-planning` | K2.3 | Boltごとの計画と、それが追うGoalが示される |
+| `code-generation` | K3.1 | 単位ごとに実行と成果物の提案が出る |
+| `build-and-test` | K3.2・K3.3 | すべての判定基準に検証か、検証しない理由がある。追跡の点検の助言が出る |
+| `observability-setup`・`feedback-optimization` | K4.1 | 運用でしか確かめられない判定基準に、観測の計画と記録がある。観測と判定が分かれている |
+| `koukemo-learning-review` | K4.2 | 学びごとに行き先を選ばされる。次の意図の種と見直す判断が示される |
 
 途中で、次のコマンドで台帳を確かめられます。
 
