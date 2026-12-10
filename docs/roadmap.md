@@ -31,7 +31,7 @@ status: Draft
 
 - [x] R1.1 上流`v2.12.0`の`aidlc`を、作業用の環境に導入する（[開発環境](development.md)）
 - [x] R1.2 `aidlc-plugin-create.ts koukemo plugins/koukemo`で骨格を作る
-- [ ] R1.3 スコープ`koukemo-personal`の定義と、含める上流ステージを確定する
+- [x] R1.3 スコープ`koukemo-personal`の定義と、含める上流ステージを確定する
 - [ ] R1.4 `plugin validate`・`plugin test`・`plugin build claude`を通す
 - [ ] R1.5 GitHub Actionsで上の3つを自動で走らせる
 - [ ] R1.6 Codexでも組み込めるか確認する（`plugin build codex`）
