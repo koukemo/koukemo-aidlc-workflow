@@ -93,7 +93,8 @@ from its template, with one section per decision the person chose to record
 (keys `D1`, `D2`, ...): the question, the options considered with their
 tradeoffs (keys `D1-O1`, `D1-O2`, ...), the selected option, the rationale,
 the consequences, the revisit triggers, the evidence (an artifact path or URL,
-or a stated fact), and the Goals it serves. Cite the upstream artifact each
+or a stated fact), the Goals it serves, and the plans it shapes (the Bolt plan
+keys `P1`, `P2`, ... from `delivery-planning`). Cite the upstream artifact each
 decision comes from by its file name, such as `requirements.md` or
 `unit-of-work.md`.
 
@@ -110,7 +111,10 @@ project root, replacing any earlier one. Per decision: one `core.decision`
 `scope`) for a fact, with `supported_by` from the decision. Add `addresses`
 from a decision to each Goal it serves. Refer to an approved Goal by its key
 from `koukemo-goal-intent-map` as `intent-capture/G1` (or by the stable ID from
-Step 1); leave `addresses` out when no Goals are approved yet.
+Step 1); leave `addresses` out when no Goals are approved yet. Add `governs`
+from a decision to each plan it shapes, referring to it as
+`delivery-planning/P1` (K2.3); leave `governs` out when the plans are not
+adopted yet, which `koukemo-ledger list --type core.plan` shows.
 
 ```json
 {
@@ -126,7 +130,8 @@ Step 1); leave `addresses` out when no Goals are approved yet.
     { "relation": "considers", "source": "D1", "target": "D1-O2" },
     { "relation": "selects", "source": "D1", "target": "D1-O1" },
     { "relation": "supported_by", "source": "D1", "target": "D1-E1" },
-    { "relation": "addresses", "source": "D1", "target": "intent-capture/G1" }
+    { "relation": "addresses", "source": "D1", "target": "intent-capture/G1" },
+    { "relation": "governs", "source": "D1", "target": "delivery-planning/P1" }
   ]
 }
 ```

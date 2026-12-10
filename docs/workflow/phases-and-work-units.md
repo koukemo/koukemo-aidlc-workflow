@@ -25,7 +25,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- | --- | --- |
 | 0 初期化 | `workspace-detection` `state-init` `workspace-scaffold` | K0.1 台帳の準備 / K0.2 公開範囲の判定 | Context, Actor, Constraint |
 | 1 構想 | `intent-capture` `scope-definition` `feasibility` `approval-handoff` | K1.1 目標と意図の分離 / K1.2 成功条件の観測可能化 / K1.3 着手の判断 | Goal, Intent, Criterion, Decision |
-| 2 開始 | `requirements-analysis` `domain-design` `contract-design` `units-generation` `delivery-planning` | K2.1 要求と目標の接続 / K2.2 設計判断の捕捉 / K2.3 計画と判断の接続 | Decision, Option, Plan |
+| 2 開始 | `requirements-analysis` `domain-design` `contract-design` `units-generation` `delivery-planning` | K2.1 要求と目標の接続 / K2.2 設計判断の捕捉 / K2.3 計画と判断の接続 | Artifact（要求）, Decision, Option, Plan |
 | 3 構築 | `functional-design` `code-generation` `build-and-test` `ci-pipeline` | K3.1 実行と成果物の記録 / K3.2 検証の記録 / K3.3 追跡の点検 / K3.4 公開前の点検 | Execution, Artifact, Verification |
 | 4 運用 | `observability-setup` `feedback-optimization` `incident-response` | K4.1 観測の記録 / K4.2 学びの振り返り | Observation, Learning（次のGoal・Decisionへの提案） |
 
@@ -126,11 +126,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 各要求がどのGoalと判定基準に仕えるかを明示する |
-| 実現方法 | 追記：`requirements-analysis` |
-| 成果物 | 要求文書への「対応するGoal」欄（成果物名は上流のまま。`produces`に`koukemo-requirement-goal-links`を足す） |
-| 台帳への提案 | 要求の参照（Artifact）とGoalの関係 |
-| 完了の条件 | どのGoalにもつながらない要求が、理由つきで列挙されている |
+| 目的 | 各要求がどのGoalに仕えるかを明示する |
+| 実現方法 | 追記：`requirements-analysis`（手順1の前に`adopt-approved`で構想のGoalを採択、手順11の前に接続と提案、手順12の前に報告） |
+| 成果物 | `koukemo-requirement-goal-links`（要求ごとのGoal、つながらない要求とその理由、要求のないGoal）。上流の`requirements`はそのまま |
+| 台帳への提案 | 上位の要求ID（`FR1`・`NFR1`。上流の`traceability.json`の変わらないID）ごとに`core.artifact`（`artifactKind: requirement`、`uri`は`requirements.md#FR1`）と、Goalへの`derived_from`。要求は`koukemo/proposals/requests/requirements-analysis.json` |
+| 完了の条件 | どのGoalにもつながらない要求が、理由つきで列挙されている。つながらない要求も提案に入れ、K3.3の点検が助言として挙げる |
 
 ### K2.2 設計判断の捕捉
 
@@ -151,10 +151,12 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 作業単位（unit）ごとの計画が、どの判断に基づくかをつなぐ |
-| 実現方法 | 追記：`delivery-planning` |
-| 成果物 | `koukemo-plan-decision-links` |
-| 台帳への提案 | Plan, Decisionとの関係 |
+| 目的 | 作業の計画（Bolt）が、どのGoalを追い、どの判断に基づくかをつなぐ |
+| 実現方法 | 追記：`delivery-planning`（手順6の前に計画の提案、手順7の前に報告）と、K2.2のステージ`koukemo-decision-capture` |
+| 位置の理由 | 判断はK2.2で`delivery-planning`の後に記録するので、計画を作る時点ではまだ台帳にない。計画とGoalは`delivery-planning`でつなぎ、判断と計画は`koukemo-decision-capture`で`governs`によってつなぐ |
+| 成果物 | 新しい文書は作らない。計画は上流の`bolt-plan`、判断との対応は`koukemo-decision-log`の各判断の「Plans」に書く |
+| 台帳への提案 | Boltごとに`core.plan`（`actions`、必要なら`stopConditions`、キー`P1`・`P2`…）とGoalへの`pursues`。判断の捕捉で、判断から計画への`governs`（`delivery-planning/P1`で参照） |
+| 完了の条件 | どのGoalも追わない計画を報告で名指しする。K3.3の点検が助言として挙げる |
 
 ---
 
@@ -191,7 +193,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 成果物から、計画・判断・目標までたどれるかを機械的に点検する |
 | 実現方法 | センサー：`aidlc-koukemo-trace`（`build-and-test`へ`adds.sensors`で結ぶ。`code-generation`の時点では検証がまだないため結ばない）。同じ点検を`aidlc koukemo-ledger trace`でも呼べる |
-| 判定 | 検証のない判定基準・成果物（`source-change`）と、判定基準のないGoalを助言として出す。採択済みの要素に、まだ採択していない最新の提案を合わせて調べ、提案中の要素でだけ満たしているものは`satisfied_only_by_proposals`で分ける。台帳がなければ終了コード127（点検しない）。ゲートを止めるかは段階的に決める（初めは助言のみ） |
+| 判定 | 検証のない判定基準・成果物（`source-change`）、判定基準のないGoal、Goalへつながらない要求（K2.1）、Goalを追わない計画（K2.3）を助言として出す。採択済みの要素に、まだ採択していない最新の提案を合わせて調べ、提案中の要素でだけ満たしているものは`satisfied_only_by_proposals`で分ける。台帳がなければ終了コード127（点検しない）。ゲートを止めるかは段階的に決める（初めは助言のみ） |
 
 ### K3.4 公開前の点検
 

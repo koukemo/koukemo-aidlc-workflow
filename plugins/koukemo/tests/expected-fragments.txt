@@ -21,3 +21,9 @@ construction/build-and-test	aidlc koukemo-ledger propose koukemo/proposals/reque
 construction/build-and-test	  - koukemo-verification-record
 construction/build-and-test	Adopt what was approved so far
 construction/build-and-test	  - koukemo-trace
+inception/requirements-analysis	aidlc koukemo-ledger propose koukemo/proposals/requests/requirements-analysis.json
+inception/requirements-analysis	  - koukemo-requirement-goal-links
+inception/requirements-analysis	Adopt the approved Goals (K2.1)
+inception/delivery-planning	aidlc koukemo-ledger propose koukemo/proposals/requests/delivery-planning.json
+inception/delivery-planning	Show the plans and their Goals (K2.3)
+inception/koukemo-decision-capture	delivery-planning/P1
