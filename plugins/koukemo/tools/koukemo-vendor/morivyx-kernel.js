@@ -2967,6 +2967,10 @@ var init_trace_query = __esm(() => {
 });
 
 // src/yaml-writer.js
+var exports_yaml_writer = {};
+__export(exports_yaml_writer, {
+  serializeYamlRecord: () => serializeYamlRecord
+});
 import { Document, YAMLMap, YAMLSeq, Pair } from "yaml";
 function pointerChild11(path, value) {
   const segment = String(value).replaceAll("~", "~0").replaceAll("/", "~1");
@@ -6783,6 +6787,7 @@ async function writeRevisedDecisionPackage(input) {
 // koukemo-entry.mjs
 init_trace_query();
 init_semantic_diff();
+init_yaml_writer();
 export {
   exports_approval as approval,
   exports_approval_assessment as approvalAssessment,
@@ -6797,5 +6802,6 @@ export {
   exports_proposal_review as proposalReview,
   exports_semantic_diff as semanticDiff,
   exports_trace_query as traceQuery,
-  exports_validator as validator
+  exports_validator as validator,
+  exports_yaml_writer as yamlWriter
 };

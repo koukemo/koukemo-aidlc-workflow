@@ -1,0 +1,403 @@
+// koukemo-ledger: AI-DLC の作業単位から Morivyx の台帳へ、提案と採択を行う道具。
+//
+// - 台帳は Morivyx の Graph package（Core 0.2）。正本はこの道具からも直接は書き換えない。
+// - propose: 要求から ChangeSet と候補要素を作り、Morivyx で検証した提案ファイルを書く。台帳は変えない。
+// - adopt:   承認ゲートで人が承認した提案だけを採択する。要素を approved にし、要素ごとに
+//            Approval を記録した新しい版を一時領域に作り、検証してから台帳を置き換える。
+//
+// 使うのは同梱した Morivyx kernel の公開入口だけ（ADR-0002・ADR-0004）。
+// CLI: bun koukemo-ledger.ts <init|propose|adopt|status> ...（aidlc では BUN_BE_BUN=1 aidlc ...）
+
+import { randomUUID } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import * as kernel from "./koukemo-vendor/morivyx-kernel.js";
+
+const { canonical, changeset: changeSetApi, packageReader, packageWriter, proposalReview, ledgerStore, validator, yamlWriter } =
+  kernel as any;
+
+export const LEDGER_MANIFEST = "koukemo-ledger.json";
+export const PROPOSAL_REQUEST_FORMAT = "koukemo.ledger-proposal-request/0.1";
+export const PROPOSAL_FORMAT = "koukemo.ledger-proposal/0.1";
+export const AIDLC_EXTENSION = "koukemo.dev/aidlc";
+
+// Morivyx の docs/schema/morivyx-core-0-2.md に記載された Core 0.2 の Schema 内容の digest。
+// 書き出した台帳を validatePackage で検証するため、値が違えば初期化は失敗する。
+const CORE_SCHEMA = { schemaId: "morivyx.core", version: "0.2", digest: "sha256:bb8ef01105c1d0df373718f64e65e8cdddd62537599a26143073299f24748eaf" };
+const CORE_SCHEMA_FILE = new URL("./koukemo-vendor/morivyx.core@0.2.yaml", import.meta.url);
+const ELEMENT_FORMAT = "morivyx.git-graph/0.1";
+const TYPE_VERSION = "0.2";
+
+export class LedgerError extends Error {
+  constructor(public code: string, message: string, public detail?: unknown) {
+    super(message);
+    this.name = "LedgerError";
+  }
+}
+
+type Element = Record<string, any>;
+type Actors = { human: string; agent: string };
+type AidlcContext = { intent?: string; stage: string; workUnit: string };
+
+export type ProposalRequest = {
+  format: typeof PROPOSAL_REQUEST_FORMAT;
+  aidlc: AidlcContext;
+  /** 要素は key で互いを参照できる。関係の source・target には key か既存の stable ID を書く。 */
+  elements: Array<
+    | { key: string; type: string; attributes: Record<string, unknown>; lifecycle?: string; method?: string }
+    | { relation: string; source: string; target: string; lifecycle?: string; method?: string }
+  >;
+};
+
+const now = () => new Date().toISOString();
+const stableId = () => `urn:uuid:${randomUUID()}`;
+const graphRevisionId = (changeSetId: string) => `graph:koukemo-${changeSetId.slice("urn:uuid:".length)}`;
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readJson(path: string): Promise<any> {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+async function writeJsonExclusive(path: string, value: unknown): Promise<void> {
+  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
+}
+
+function withRevision(element: Element): Element {
+  const { revision: _ignored, ...rest } = element;
+  return { ...rest, revision: canonical.revisionId(rest) };
+}
+
+async function assertValid(directory: string, code: string): Promise<void> {
+  const result = await validator.validatePackage(directory);
+  if (!result.valid) {
+    throw new LedgerError(code, "Morivyx の検証に失敗しました。", result.issues);
+  }
+}
+
+export async function readManifest(ledger: string): Promise<{ actors: Actors } & Record<string, any>> {
+  const path = join(ledger, LEDGER_MANIFEST);
+  if (!(await exists(path))) {
+    throw new LedgerError("LEDGER_NOT_INITIALIZED", `台帳がありません: ${ledger}（init で作成します）`);
+  }
+  return readJson(path);
+}
+
+/** 空の Core 0.2 台帳と、人と AI の Actor を作る。既存の場所は使わない。 */
+export async function initLedger(
+  ledger: string,
+  options: { humanName: string; agentName?: string; recordedAt?: string },
+): Promise<{ ledger: string; revision: string; actors: Actors }> {
+  const root = resolve(ledger);
+  if (await exists(root)) {
+    throw new LedgerError("LEDGER_EXISTS", `既に存在します: ${root}`);
+  }
+  const recordedAt = options.recordedAt ?? now();
+  const actors: Actors = { human: stableId(), agent: stableId() };
+  const actorElement = (id: string, actorKind: string, name: string) =>
+    withRevision({
+      format: ELEMENT_FORMAT, kind: "entity", id, type: "core.actor", typeVersion: TYPE_VERSION,
+      lifecycle: "active", reviewState: "unreviewed",
+      attributes: { actorKind, name },
+      provenance: { method: "asserted", actor: actors.human, recordedAt },
+    });
+  const elements = [
+    actorElement(actors.human, "human", options.humanName),
+    actorElement(actors.agent, "ai-agent", options.agentName ?? "AI-DLC agent"),
+  ];
+  const lock = {
+    format: "morivyx.schema-lock/0.1", stableIdScheme: "urn-uuid-v4", digestAlgorithm: "sha256",
+    schemas: [CORE_SCHEMA],
+  };
+  const revision = {
+    format: "morivyx.graph-revision/0.1", id: `graph:koukemo-init-${actors.human.slice(-12)}`, parentRevision: null,
+    rootDigest: canonical.graphRootDigest(elements), schemaLockDigest: canonical.schemaLockDigest(lock),
+  };
+
+  // 一時領域で作って検証してから、目的の場所へ移す
+  await mkdir(dirname(root), { recursive: true });
+  const staging = await mkdtemp(join(dirname(root), `.${basename(root)}.init-`));
+  try {
+    const meta = join(staging, ".morivyx");
+    await mkdir(join(meta, "graph", "entities"), { recursive: true });
+    await mkdir(join(meta, "schemas"));
+    const save = (path: string, value: unknown) => writeFile(path, yamlWriter.serializeYamlRecord(value), { flag: "wx" });
+    for (const element of elements) {
+      await save(join(meta, "graph", "entities", `${element.id.slice("urn:uuid:".length)}.yaml`), element);
+    }
+    await save(join(meta, "schema.lock.yaml"), lock);
+    await save(join(meta, "revision.yaml"), revision);
+    await writeFile(join(meta, "schemas", "morivyx.core@0.2.yaml"), await readFile(CORE_SCHEMA_FILE), { flag: "wx" });
+    await writeJsonExclusive(join(staging, LEDGER_MANIFEST), {
+      format: "koukemo.ledger/0.1", morivyxSchema: `${CORE_SCHEMA.schemaId}@${CORE_SCHEMA.version}`, actors, createdAt: recordedAt,
+    });
+    await assertValid(staging, "LEDGER_INIT_INVALID");
+    await rename(staging, root);
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true });
+    throw error;
+  }
+  return { ledger: root, revision: revision.id, actors };
+}
+
+function validateRequest(request: ProposalRequest): void {
+  if (request?.format !== PROPOSAL_REQUEST_FORMAT) {
+    throw new LedgerError("REQUEST_INVALID", `format は ${PROPOSAL_REQUEST_FORMAT} にします。`);
+  }
+  const aidlc = request.aidlc;
+  if (!aidlc || typeof aidlc.stage !== "string" || !aidlc.stage || typeof aidlc.workUnit !== "string" || !aidlc.workUnit) {
+    throw new LedgerError("REQUEST_INVALID", "aidlc.stage と aidlc.workUnit が必要です。");
+  }
+  if (!Array.isArray(request.elements) || request.elements.length === 0) {
+    throw new LedgerError("REQUEST_INVALID", "elements に1つ以上の要素が必要です。");
+  }
+}
+
+function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: Set<string>, recordedAt: string): Element[] {
+  const keys = new Map<string, string>();
+  for (const item of request.elements) {
+    if ("key" in item) {
+      if (keys.has(item.key)) throw new LedgerError("REQUEST_INVALID", `key が重複しています: ${item.key}`);
+      keys.set(item.key, stableId());
+    }
+  }
+  const resolveRef = (ref: string) => {
+    const id = keys.get(ref) ?? (existingIds.has(ref) ? ref : undefined);
+    if (!id) throw new LedgerError("REQUEST_INVALID", `参照先がありません: ${ref}`);
+    return id;
+  };
+  const extensions = { [AIDLC_EXTENSION]: { ...request.aidlc } };
+  return request.elements.map((item) => {
+    const common = {
+      format: ELEMENT_FORMAT, typeVersion: TYPE_VERSION, reviewState: "proposed",
+      lifecycle: item.lifecycle ?? "active",
+      provenance: { method: item.method ?? "generated", actor: actors.agent, recordedAt },
+      extensions,
+    };
+    if ("key" in item) {
+      return withRevision({ ...common, kind: "entity", id: keys.get(item.key)!, type: item.type, attributes: item.attributes });
+    }
+    return withRevision({
+      ...common, kind: "relation", id: stableId(), type: `core.${item.relation}`,
+      attributes: { predicate: item.relation, source: resolveRef(item.source), target: resolveRef(item.target) },
+    });
+  });
+}
+
+function buildChangeSet(base: any, candidates: Element[], actor: string, recordedAt: string, id: string) {
+  const resultingElements = [...base.elements, ...candidates];
+  const changeSet = {
+    format: "morivyx.changeset/0.1", id,
+    baseRevision: base.revision.id,
+    resultingRevision: graphRevisionId(id),
+    resultingRootDigest: canonical.graphRootDigest(resultingElements),
+    schemaLockDigest: base.calculatedSchemaLockDigest,
+    operations: candidates.map((element) => ({ op: "create", targetId: element.id, afterRevision: element.revision })),
+    provenance: { method: "generated", actor, recordedAt },
+    recordedAt,
+  };
+  changeSetApi.validateChangeSet(changeSet);
+  return changeSet;
+}
+
+/** ChangeSet を適用した後の GraphRevision 記録（Morivyx は ID ではなく記録全体を照合する）。 */
+function resultingRevisionRecord(changeSet: any) {
+  return {
+    format: "morivyx.graph-revision/0.1", id: changeSet.resultingRevision, parentRevision: changeSet.baseRevision,
+    rootDigest: changeSet.resultingRootDigest, schemaLockDigest: changeSet.schemaLockDigest,
+  };
+}
+
+/** 要求から提案を作り、Morivyx で検証して提案ファイルを書く。台帳は変えない。 */
+export async function propose(
+  ledger: string,
+  request: ProposalRequest,
+  proposalsDir: string,
+  options: { recordedAt?: string } = {},
+): Promise<{ path: string; proposal: any }> {
+  validateRequest(request);
+  const manifest = await readManifest(ledger);
+  const recordedAt = options.recordedAt ?? now();
+  const base = await packageReader.readGraphPackage(ledger);
+  const candidates = buildCandidates(request, manifest.actors, new Set(base.elements.map((e: Element) => e.id)), recordedAt);
+  const changeSetId = stableId();
+  const changeSet = buildChangeSet(base, candidates, manifest.actors.agent, recordedAt, changeSetId);
+  let review;
+  try {
+    review = await proposalReview.prepareProposalReview({
+      basePath: ledger, changeSet, candidateElements: candidates, resultingRevision: resultingRevisionRecord(changeSet), evaluatedAt: recordedAt,
+    });
+  } catch (error: any) {
+    throw new LedgerError("PROPOSAL_INVALID", `提案が Morivyx の検証に失敗しました: ${error?.code ?? error?.message}`, error);
+  }
+  const proposal = {
+    format: PROPOSAL_FORMAT,
+    id: changeSetId,
+    aidlc: request.aidlc,
+    baseRevision: base.revision.id,
+    baseRootDigest: base.calculatedRootDigest,
+    proposedAt: recordedAt,
+    changeSet,
+    candidateElements: candidates,
+    review: {
+      changeSetDigest: review.changeSetDigest,
+      semanticDiffDigest: review.semanticDiffDigest,
+      semanticDiff: review.semanticDiff,
+    },
+  };
+  await mkdir(proposalsDir, { recursive: true });
+  const path = join(proposalsDir, `${changeSetId.slice("urn:uuid:".length)}.json`);
+  await writeJsonExclusive(path, proposal);
+  return { path, proposal };
+}
+
+/**
+ * 提案ファイルが、提案時に Morivyx で検証した内容のままかを確かめる。
+ * 承認者が見た内容と違うものを採択しないための検査で、検査値ごと作り直す意図的な改ざんは防がない。
+ */
+function assertProposalUnchanged(proposal: any): void {
+  const changed = (detail: string) => {
+    throw new LedgerError("PROPOSAL_TAMPERED", `提案が検証後に変更されています: ${detail}`);
+  };
+  const { changeSet, candidateElements } = proposal;
+  if (!changeSet || !Array.isArray(candidateElements) || !Array.isArray(changeSet.operations)) changed("形式");
+  if (changeSet.id !== proposal.id || changeSet.baseRevision !== proposal.baseRevision) changed("ChangeSet の ID または比較元");
+  if (canonical.changeSetDigest(changeSet) !== proposal.review?.changeSetDigest) changed("ChangeSet の検査値");
+  if (changeSet.operations.length !== candidateElements.length) changed("操作と要素の数");
+  candidateElements.forEach((element: Element, index: number) => {
+    const { revision, ...rest } = element;
+    if (canonical.revisionId(rest) !== revision) changed(`要素 ${index} の版`);
+    const operation = changeSet.operations[index];
+    if (operation.op !== "create" || operation.targetId !== element.id || operation.afterRevision !== revision) {
+      changed(`操作 ${index} と要素の対応`);
+    }
+  });
+}
+
+/** 承認ゲートで人が承認した提案を採択する。台帳が提案時から進んでいれば拒否する。 */
+export async function adopt(
+  ledger: string,
+  proposalPath: string,
+  options: { approver?: string; approvedAt?: string } = {},
+): Promise<{ revision: string; approvals: string[]; changeSetId: string }> {
+  const root = resolve(ledger);
+  const manifest = await readManifest(root);
+  const proposal = await readJson(proposalPath);
+  if (proposal?.format !== PROPOSAL_FORMAT) {
+    throw new LedgerError("PROPOSAL_INVALID", `提案の format が ${PROPOSAL_FORMAT} ではありません。`);
+  }
+  assertProposalUnchanged(proposal);
+  const base = await packageReader.readGraphPackage(root);
+  if (base.revision.id !== proposal.baseRevision || base.calculatedRootDigest !== proposal.baseRootDigest) {
+    throw new LedgerError("PROPOSAL_STALE", "提案の後に台帳が変わっています。提案を作り直してください。", {
+      proposalBase: proposal.baseRevision, ledgerRevision: base.revision.id,
+    });
+  }
+  const approver = options.approver ?? manifest.actors.human;
+  const approvedAt = options.approvedAt ?? now();
+
+  // 承認した状態の要素と、それに対する Approval を作る
+  const candidates: Element[] = proposal.candidateElements.map((element: Element) =>
+    withRevision({ ...element, reviewState: "approved" }),
+  );
+  const approvals = candidates.map((element) => ({
+    format: "morivyx.approval/0.1", id: stableId(), actor: approver,
+    targetId: element.id, targetRevision: element.revision,
+    operation: "approve", scope: "single-revision", approvedAt, recordedAt: approvedAt,
+  }));
+  const changeSet = buildChangeSet(base, candidates, manifest.actors.agent, proposal.changeSet.recordedAt, proposal.id);
+
+  const parent = dirname(root);
+  const work = await mkdtemp(join(parent, `.${basename(root)}.adopt-`));
+  try {
+    // 1. 台帳の写しに Approval を記録する
+    const withApprovals = join(work, "approved");
+    await cp(root, withApprovals, { recursive: true });
+    for (const approval of approvals) {
+      await ledgerStore.writeApproval(withApprovals, approval);
+    }
+    // 2. 承認した要素で提案を検証し直す
+    await proposalReview.prepareProposalReview({
+      basePath: withApprovals, changeSet, candidateElements: candidates, resultingRevision: resultingRevisionRecord(changeSet), evaluatedAt: approvedAt,
+    });
+    // 3. 新しい版を書き出して検証する
+    const next = join(work, "next");
+    await packageWriter.writeAppliedPackage({
+      basePath: withApprovals, outputPath: next, changeSet, candidateElements: candidates, resultingRevision: resultingRevisionRecord(changeSet),
+    });
+    await cp(join(root, LEDGER_MANIFEST), join(next, LEDGER_MANIFEST));
+    await assertValid(next, "ADOPT_RESULT_INVALID");
+    // 4. 台帳を置き換える（同じフォルダ内の rename）
+    const previous = join(work, "previous");
+    await rename(root, previous);
+    try {
+      await rename(next, root);
+    } catch (error) {
+      await rename(previous, root);
+      throw error;
+    }
+  } catch (error: any) {
+    if (error instanceof LedgerError) throw error;
+    throw new LedgerError("ADOPT_FAILED", `採択に失敗しました: ${error?.code ?? error?.message}`, error);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+  return { revision: changeSet.resultingRevision, approvals: approvals.map((a) => a.id), changeSetId: proposal.id };
+}
+
+export async function status(ledger: string) {
+  const contents = await packageReader.readGraphPackage(ledger);
+  const validation = await validator.validatePackage(ledger);
+  const counts: Record<string, number> = {};
+  for (const element of contents.elements) counts[element.type] = (counts[element.type] ?? 0) + 1;
+  return {
+    valid: validation.valid, revision: contents.revision.id, rootDigest: contents.calculatedRootDigest,
+    elements: counts, approvals: contents.approvals.length, changeSets: contents.changeSets.length,
+  };
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, ...args] = argv;
+  const flag = (name: string) => {
+    const index = args.indexOf(`--${name}`);
+    return index >= 0 ? args[index + 1] : undefined;
+  };
+  const usage =
+    "usage: koukemo-ledger.ts init <ledger> --human-name <name> [--agent-name <name>]\n" +
+    "       koukemo-ledger.ts propose <ledger> <request.json> --proposals <dir>\n" +
+    "       koukemo-ledger.ts adopt <ledger> <proposal.json> [--approver <actor-id>]\n" +
+    "       koukemo-ledger.ts status <ledger>";
+  let result: unknown;
+  if (command === "init" && args[0] && flag("human-name")) {
+    result = await initLedger(args[0], { humanName: flag("human-name")!, agentName: flag("agent-name") });
+  } else if (command === "propose" && args[0] && args[1] && flag("proposals")) {
+    const { path, proposal } = await propose(args[0], await readJson(args[1]), flag("proposals")!);
+    result = { path, id: proposal.id, baseRevision: proposal.baseRevision, operations: proposal.changeSet.operations.length };
+  } else if (command === "adopt" && args[0] && args[1]) {
+    result = await adopt(args[0], args[1], { approver: flag("approver") });
+  } else if (command === "status" && args[0]) {
+    result = await status(args[0]);
+  } else {
+    console.error(usage);
+    return 2;
+  }
+  console.log(JSON.stringify(result, null, 2));
+  return 0;
+}
+
+if (import.meta.main) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      console.error(JSON.stringify({ error: error?.code ?? "ERROR", message: error?.message, detail: error?.detail }, null, 2));
+      process.exit(1);
+    },
+  );
+}

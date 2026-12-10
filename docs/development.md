@@ -112,3 +112,27 @@ scripts/check-morivyx-bun.sh    # 作り直したものと同梱物の一致、B
 - 確認でBunにコードを実行させるときは、必ず`--no-install`を付けます。付けないと、Bunの自動インストールがnpmから足りないパッケージを取得して、同梱漏れを見逃します（[ADR-0004の訂正](adr/0004-typescript-ledger-tool.md)）。
 - `scripts/check.sh`は、組み込み後の`.<harness>/tools/koukemo-vendor/`で検査値と権利表示を確かめ、Bunから読めることを確認します。
 - `scripts/check-morivyx-bun.sh`は、固定した版から作り直したファイル・同梱したファイル・`vendor.json`の記録の3つが一致すること、同梱フォルダだけを写した場所で自動インストールを止めたBunで読んだ結果がNode.jsでの結果と一致すること、同梱した`yaml`がロックファイルどおりであることを確かめます。Node.js 26.13.0以上とnpmが要ります。CIでは`morivyx-bun`ジョブで実行します。
+
+## 台帳の道具
+
+`plugins/koukemo/tools/koukemo-ledger.ts`は、同梱したMorivyx kernelの公開入口だけを使って、台帳の初期化・提案・採択を行います（[ADR-0002](adr/0002-morivyx-proposals-only.md)・[ADR-0004](adr/0004-typescript-ledger-tool.md)）。
+
+```sh
+tool=plugins/koukemo/tools/koukemo-ledger.ts
+run() { BUN_BE_BUN=1 "$(cat ~/.local/share/aidlc/active-executable)" --no-install "$@"; }
+
+run $tool init <台帳> --human-name <名前>            # 空のCore 0.2台帳と、人・AIのActor
+run $tool propose <台帳> <要求.json> --proposals <dir> # 提案ファイルを書く。台帳は変えない
+run $tool adopt <台帳> <提案.json>                    # 承認した提案を採択する
+run $tool status <台帳>
+```
+
+| 操作 | すること | 台帳 |
+| --- | --- | --- |
+| `init` | Core 0.2のSchemaを固定した空の台帳と、人・AIの`core.actor`を作る。`koukemo-ledger.json`にActorのIDを残す | 新しく作る（既存の場所には作らない） |
+| `propose` | 要求（`koukemo.ledger-proposal-request/0.1`）の要素と関係から、`proposed`の候補要素とChangeSetを作り、Morivyxの`prepareProposalReview`で検証・意味差分を出す。AI-DLCのintent・ステージ・作業単位は要素の拡張`koukemo.dev/aidlc`に残す | 変えない |
+| `adopt` | 提案が検証後に変更されていないか、台帳が提案時から進んでいないかを確かめる。要素を`approved`にし、要素ごとに承認者の`morivyx.approval/0.1`（`operation: approve`、`scope: single-revision`）を記録し、新しい版を一時領域に書き出して検証してから台帳を置き換える | 検証に通ったときだけ置き換える |
+
+- 要求の要素は`key`で互いを参照できます。関係（`relation`）の`source`・`target`には`key`か既存のstable IDを書きます。
+- 失敗したときは、台帳を変えず、一時領域も残しません。主な失敗：`PROPOSAL_INVALID`（Schemaに合わない）、`PROPOSAL_STALE`（提案後に台帳が進んだ）、`PROPOSAL_TAMPERED`（提案ファイルが検証後に変更された）。
+- 試験は`plugins/koukemo/tests/ledger.test.ts`です。`scripts/check.sh`の段階0で、自動インストールなしで実行します。段階4cでは、組み込み後の`.<harness>/tools/`から道具を動かします。
