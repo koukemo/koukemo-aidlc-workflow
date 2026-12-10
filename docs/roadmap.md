@@ -50,6 +50,8 @@ status: Draft
 - [x] R2.4 K2.2 設計判断の捕捉ステージを実装する（`koukemo-decision-capture`。上流の制約で開始フェーズの最後に置く）
 - [x] R2.5 承認ゲートと採択を結ぶ（承認されなかった提案が台帳に入らないことを試験で確かめる。`adopt-approved`、[ADR-0005](adr/0005-adopt-on-audited-approval.md)）
 - [ ] R2.6 公開できる小さな自作プロジェクト一つで通しで試し、気づきを記録する
+  - [x] R2.6a 試行の準備（ローカルのマーケットプレイス、`scripts/check-install.sh`、[試行の手順](workflow/trial.md)）
+  - [ ] R2.6b 利用者と一緒に通しで試し、`docs/trials/`に記録する（各ゲートの承認は人が行う）
 
 ## P3 構築の証拠
 
