@@ -3,7 +3,7 @@
 #   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
-#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4e. 学びから次の intent へ  5. doctor
+#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4e. 学びから次の intent へ  4f. 公開前の点検  5. doctor
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
 #           AIDLC_EXE  aidlc の実行ファイル本体（既定: ~/.local/share/aidlc/active-executable の指す先）
@@ -206,6 +206,16 @@ check_harness() {
   [ "$(learning_count)" -eq 1 ] || { echo "NG: 学びが台帳にありません（$harness）" >&2; exit 1; }
   in_sync koukemo-ledger seeds | grep -q '"pending": false' || { echo "NG: 採択後も学びが待ちのままです（$harness）" >&2; exit 1; }
   echo "OK: 前の intent の学びを、次の intent の構想の承認で一緒に採択します（$harness）"
+
+  step "4f. 公開範囲と公開前の点検（$harness・R5.1）"
+  in_sync koukemo-ledger disclosure-check | grep -q '"skipped": true' || { echo "NG: 公開範囲が未定義なのに点検しました（$harness）" >&2; exit 1; }
+  in_sync koukemo-ledger disclosure --set public | grep -q '"visibility": "public"' || { echo "NG: 公開範囲を決められません（$harness）" >&2; exit 1; }
+  printf 'contact: someone@mail.co.jp\n' > "$sync_dir/contact.md"
+  checked=$(in_sync koukemo-ledger disclosure-check)
+  printf '%s\n' "$checked" | grep -q 'contact.md:1 メールアドレス: s\*\*\*@mail.co.jp' || { echo "NG: 公開前の点検がメールアドレスを挙げません（$harness）" >&2; printf '%s\n' "$checked" >&2; exit 1; }
+  printf '%s\n' "$checked" | grep -q 'someone@' && { echo "NG: 点検の結果が文字列を伏せていません（$harness）" >&2; exit 1; }
+  rm "$sync_dir/contact.md"
+  echo "OK: 公開のときだけ、公開されるファイルを点検し、見つけた文字列を伏せて挙げます（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

@@ -36,3 +36,7 @@ operation/koukemo-learning-review	aidlc koukemo-ledger adopt-approved
 operation/koukemo-learning-review	aidlc koukemo-ledger trace
 ideation/intent-capture	aidlc koukemo-ledger seeds
 operation/koukemo-learning-review	"adoptedWith": "approval-handoff"
+ideation/approval-handoff	aidlc koukemo-ledger disclosure
+ideation/approval-handoff	  - koukemo-disclosure-boundary
+construction/code-generation	  - koukemo-disclosure
+construction/build-and-test	  - koukemo-disclosure

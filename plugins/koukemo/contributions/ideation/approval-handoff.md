@@ -6,14 +6,63 @@ adds:
     - koukemo-personal
   produces:
     - koukemo-go-decision
+    - koukemo-disclosure-boundary
 fragments:
+  - anchor: before-step:2
+    order: 100
   - anchor: before-step:5
     order: 100
   - anchor: before-step:6
     order: 100
 ---
 
+## fragment: before-step:2
+
+### Step (koukemo): Ask whether the project will be public (K0.2)
+
+Run `{{INVOKE}} koukemo-ledger disclosure`. When it reports `defined: false`,
+add two questions when you create `approval-handoff-questions.md` in the next
+step:
+
+- Whether this project's repository, documents and ledger will be published:
+  `A. Public` or `B. Private`.
+- Whether there are terms that must never appear in a published file, such as
+  a client's name or an internal project or host name: `A. Yes` or `B. No`.
+  Say in the question that the terms themselves go only into
+  `koukemo/local/disclosure-terms.txt`, which Git ignores, and never into
+  this chat or the answer, because both are recorded.
+
+When it reports `defined: true`, ask nothing; the boundary stands until the
+person changes it.
+
 ## fragment: before-step:5
+
+### Step (koukemo): Record the disclosure boundary (K0.2)
+
+1. When the boundary was asked in this stage, run
+   `{{INVOKE}} koukemo-ledger disclosure --set public` (or `private`) with the
+   person's answer. It writes `koukemo/disclosure.json` and creates the
+   ignored `koukemo/local/disclosure-terms.txt`; when the person said there
+   are terms, ask them to write the terms there themselves, one per line.
+2. Write `<record>/ideation/approval-handoff/koukemo-disclosure-boundary.md`,
+   filling every section of its template from `koukemo-ledger disclosure`:
+   the visibility, the kinds of information that must not be published, how
+   many forbidden terms are listed (never the terms), and the exclusions in
+   `allow` with their reasons.
+3. When `{{INVOKE}} koukemo-ledger list --type core.constraint` shows no
+   element with the `aidlc.key` `B1`, add to the approval-handoff request below
+   (step 2 of the next koukemo step) one `core.constraint` keyed `B1`
+   (attributes `rule`: what must not be published; `severity`: `blocking`
+   for a public project, `advisory` for a private one; `condition`: when it
+   applies), one `core.context` keyed `X1` (attributes `scope`: this
+   repository; `trustBoundary`: `public` or `private`), and `constrained_by`
+   from each Intent to `B1`:
+
+   ```json
+   { "key": "B1", "type": "core.constraint", "attributes": { "rule": "Published files carry no personal data, secrets, internal host names or forbidden terms", "severity": "blocking", "condition": "while the repository is public" } },
+   { "key": "X1", "type": "core.context", "attributes": { "scope": "this repository", "trustBoundary": "public" } },
+   { "relation": "constrained_by", "source": "I1", "target": "B1" }
+   ```
 
 ### Step (koukemo): Record the go decision (K1.3)
 
