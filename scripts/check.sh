@@ -1,6 +1,6 @@
 #!/bin/sh
 # プラグイン koukemo を上流 aidlc の道具で検査する。
-#   1. validate
+#   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  5. doctor
 # 使い方: scripts/check.sh
@@ -35,6 +35,9 @@ new_project() {
 
 step "aidlc の版"
 "$AIDLC_EXE" version
+
+step "0. 単体試験（自動インストールなし）"
+(cd "$repo" && bun_run test --no-install plugins/koukemo/tests)
 
 step "1. validate"
 bun_run "$tools/aidlc-plugin-validate.ts" "$plugin"
@@ -97,6 +100,14 @@ check_harness() {
     }
     console.log(`OK: 同梱した kernel を組み込み後の tools から読めます（${harness}、${Object.keys(kernel).length} 入口、${sha.slice(0, 12)}）`);
   ' "$vendor" "$harness"
+
+  step "4c. 組み込み後の台帳の道具（$harness）"
+  ledger_tool="$dir/compose-project/.$harness/tools/koukemo-ledger.ts"
+  ledger_dir="$dir/compose-project/koukemo-ledger"
+  bun_exec "$ledger_tool" init "$ledger_dir" --human-name "check" >/dev/null
+  shown=$(bun_exec "$ledger_tool" status "$ledger_dir")
+  printf '%s\n' "$shown" | grep -q '"valid": true' || { echo "NG: 組み込み後の道具で作った台帳が検証に通りません（$harness）" >&2; printf '%s\n' "$shown" >&2; exit 1; }
+  echo "OK: 組み込み後の tools/koukemo-ledger.ts で台帳を作成・検証できます（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

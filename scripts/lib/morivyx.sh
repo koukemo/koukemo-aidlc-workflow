@@ -20,6 +20,7 @@ MORIVYX_ENTRANCES='
 ./package-writer packageWriter
 ./trace-query traceQuery
 ./semantic-diff semanticDiff
+./yaml-writer yamlWriter
 '
 
 resolve_aidlc() {
@@ -75,6 +76,8 @@ write_notices() {
        last { exit }' \
     "$1/packages/kernel/src/unicode-nfc.js" > "$2/LICENSE.unicode"
   [ -s "$2/LICENSE.unicode" ] || { echo "Unicode の利用条件を抜き出せませんでした" >&2; exit 1; }
+  # 台帳の初期化に使う Core Schema の定義（Morivyx の文書。Apache-2.0）
+  cp "$1/docs/schema/morivyx.core@0.2.yaml" "$2/morivyx.core@0.2.yaml"
 }
 
 # vendor_yaml <morivyx-dir> <outdir>: ロックファイルどおりに入れた yaml を <outdir>/node_modules/yaml へ写す

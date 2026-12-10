@@ -1,0 +1,216 @@
+// koukemo-ledger.ts の試験。aidlc 内蔵の Bun で実行する:
+//   BUN_BE_BUN=1 aidlc test plugins/koukemo/tests
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, initLedger, propose, status,
+  type ProposalRequest,
+} from "../tools/koukemo-ledger.ts";
+
+let work: string;
+let ledger: string;
+let proposals: string;
+
+const request = (): ProposalRequest => ({
+  format: PROPOSAL_REQUEST_FORMAT,
+  aidlc: { intent: "sample-intent", stage: "intent-capture", workUnit: "K1.1" },
+  elements: [
+    { key: "goal", type: "core.goal", attributes: { statement: "利用者が作業記録を検索できる", beneficiaries: ["利用者"], scope: "個人の作業記録" } },
+    { key: "intent", type: "core.intent", attributes: { motivation: "過去の判断を見返したい", priority: "high" } },
+    { relation: "interprets", source: "intent", target: "goal" },
+  ],
+});
+
+/** 台帳フォルダの中身（パスと内容）を比較用に読む */
+async function snapshot(directory: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name);
+      out[path.slice(directory.length)] = await readFile(path, "utf8");
+    }
+  }
+  return out;
+}
+
+async function expectLedgerError(promise: Promise<unknown>, code: string) {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(LedgerError);
+    expect((error as LedgerError).code).toBe(code);
+    return;
+  }
+  throw new Error(`${code} で失敗するはずでした`);
+}
+
+beforeEach(async () => {
+  work = await mkdtemp(join(tmpdir(), "koukemo-ledger-test-"));
+  ledger = join(work, "ledger");
+  proposals = join(work, "proposals");
+});
+
+afterEach(async () => {
+  await rm(work, { recursive: true, force: true });
+});
+
+describe("init", () => {
+  test("空の台帳と、人と AI の Actor を作り、検証に通る", async () => {
+    const result = await initLedger(ledger, { humanName: "owner" });
+    const current = await status(ledger);
+    expect(current.valid).toBe(true);
+    expect(current.revision).toBe(result.revision);
+    expect(current.elements).toEqual({ "core.actor": 2 });
+    expect(result.actors.human).not.toBe(result.actors.agent);
+  });
+
+  test("既存の場所には作らない", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    await expectLedgerError(initLedger(ledger, { humanName: "owner" }), "LEDGER_EXISTS");
+  });
+});
+
+describe("propose", () => {
+  test("提案しても台帳は変わらず、提案は Morivyx の検証を通っている", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const before = await snapshot(ledger);
+    const { proposal } = await propose(ledger, request(), proposals);
+    expect(await snapshot(ledger)).toEqual(before);
+    expect(proposal.changeSet.operations).toHaveLength(3);
+    expect(proposal.review.semanticDiffDigest).toMatch(/^sha256:/);
+    for (const element of proposal.candidateElements) {
+      expect(element.reviewState).toBe("proposed");
+      expect(element.extensions[AIDLC_EXTENSION]).toEqual(request().aidlc);
+    }
+  });
+
+  test("Schema に合わない要求は提案にならない", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const bad = request();
+    bad.elements[2] = { relation: "interprets", source: "goal", target: "intent" }; // 向きが逆
+    await expectLedgerError(propose(ledger, bad, proposals), "PROPOSAL_INVALID");
+    expect(await readdir(proposals).catch(() => [])).toHaveLength(0);
+  });
+
+  test("存在しない参照は拒否する", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const bad = request();
+    bad.elements[2] = { relation: "interprets", source: "intent", target: "missing" };
+    await expectLedgerError(propose(ledger, bad, proposals), "REQUEST_INVALID");
+  });
+});
+
+describe("adopt", () => {
+  test("承認した提案だけが approved として入り、要素ごとに承認者の Approval がある", async () => {
+    const { actors } = await initLedger(ledger, { humanName: "owner" });
+    const { path, proposal } = await propose(ledger, request(), proposals);
+    const result = await adopt(ledger, path);
+    const current = await status(ledger);
+    expect(current.valid).toBe(true);
+    expect(current.revision).toBe(result.revision);
+    expect(current.elements).toEqual({ "core.actor": 2, "core.goal": 1, "core.intent": 1, "core.interprets": 1 });
+    expect(current.approvals).toBe(3);
+    expect(current.changeSets).toBe(1);
+
+    const approvalsDir = join(ledger, ".morivyx", "approvals");
+    const approvals = await Promise.all((await readdir(approvalsDir)).map((f) => readFile(join(approvalsDir, f), "utf8")));
+    for (const text of approvals) {
+      expect(text).toContain(`actor: "${actors.human}"`);
+      expect(text).toContain('operation: "approve"');
+    }
+    const ids = new Set(proposal.candidateElements.map((e: any) => e.id));
+    expect(ids.size).toBe(3);
+    // 作業用の一時フォルダが残っていない
+    expect((await readdir(work)).sort()).toEqual(["ledger", "proposals"]);
+  });
+
+  test("採択しなかった提案は台帳に入らない", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const before = await snapshot(ledger);
+    await propose(ledger, request(), proposals); // 承認されなかった提案
+    const current = await status(ledger);
+    expect(await snapshot(ledger)).toEqual(before);
+    expect(current.elements).toEqual({ "core.actor": 2 });
+    expect(current.approvals).toBe(0);
+  });
+
+  test("提案後に台帳が進んでいたら拒否し、台帳を変えない", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const first = await propose(ledger, request(), proposals);
+    const second = await propose(ledger, request(), proposals);
+    await adopt(ledger, first.path);
+    const afterFirst = await snapshot(ledger);
+    await expectLedgerError(adopt(ledger, second.path), "PROPOSAL_STALE");
+    await expectLedgerError(adopt(ledger, first.path), "PROPOSAL_STALE");
+    expect(await snapshot(ledger)).toEqual(afterFirst);
+  });
+
+  test("検証後に書き換えられた提案は採択せず、台帳を変えない", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    const { path } = await propose(ledger, request(), proposals);
+    const original = JSON.parse(await readFile(path, "utf8"));
+    const cases: Array<[string, (p: any) => void]> = [
+      ["属性", (p) => { p.candidateElements[0].attributes.statement = "別の目標"; }],
+      ["関係の向き", (p) => {
+        const relation = p.candidateElements[2].attributes;
+        [relation.source, relation.target] = [relation.target, relation.source];
+      }],
+      ["要素の削除", (p) => { p.candidateElements.pop(); }],
+      ["ChangeSet", (p) => { p.changeSet.recordedAt = "2000-01-01T00:00:00Z"; }],
+    ];
+    const before = await snapshot(ledger);
+    for (const [name, tamper] of cases) {
+      const copy = structuredClone(original);
+      tamper(copy);
+      const tamperedPath = join(work, `tampered-${name}.json`);
+      await Bun.write(tamperedPath, JSON.stringify(copy));
+      await expectLedgerError(adopt(ledger, tamperedPath), "PROPOSAL_TAMPERED");
+    }
+    expect(await snapshot(ledger)).toEqual(before);
+    expect((await readdir(work)).filter((name) => name.startsWith("."))).toEqual([]);
+  });
+
+  test("採択の途中で Morivyx の検証に失敗したら、台帳を変えず一時領域も残さない", async () => {
+    const { actors } = await initLedger(ledger, { humanName: "owner" });
+    const { path } = await propose(ledger, request(), proposals);
+    const before = await snapshot(ledger);
+    // 承認者に、台帳にない Actor の形式違いの ID を渡して Approval の記録を失敗させる
+    await expectLedgerError(adopt(ledger, path, { approver: "not-a-stable-id" }), "ADOPT_FAILED");
+    expect(await snapshot(ledger)).toEqual(before);
+    expect((await readdir(work)).sort()).toEqual(["ledger", "proposals"]);
+    expect(actors.human).toMatch(/^urn:uuid:/);
+  });
+
+  test("続けて提案と採択を重ねられる", async () => {
+    await initLedger(ledger, { humanName: "owner" });
+    await adopt(ledger, (await propose(ledger, request(), proposals)).path);
+    await adopt(ledger, (await propose(ledger, request(), proposals)).path);
+    const current = await status(ledger);
+    expect(current.valid).toBe(true);
+    expect(current.elements["core.goal"]).toBe(2);
+    expect(current.changeSets).toBe(2);
+    expect(current.approvals).toBe(6);
+  });
+});
+
+test("CLI からも同じ操作ができる", async () => {
+  const exe = process.execPath;
+  const tool = join(import.meta.dir, "..", "tools", "koukemo-ledger.ts");
+  const run = (...args: string[]) => Bun.spawnSync([exe, tool, ...args], { env: { ...process.env, BUN_BE_BUN: "1" } });
+  expect(run("init", ledger, "--human-name", "owner").exitCode).toBe(0);
+  const requestPath = join(work, "request.json");
+  await Bun.write(requestPath, JSON.stringify(request()));
+  const proposed = run("propose", ledger, requestPath, "--proposals", proposals);
+  expect(proposed.exitCode).toBe(0);
+  const proposalPath = JSON.parse(proposed.stdout.toString()).path;
+  expect(run("adopt", ledger, proposalPath).exitCode).toBe(0);
+  const shown = JSON.parse(run("status", ledger).stdout.toString());
+  expect(shown.valid).toBe(true);
+  expect(shown.approvals).toBe(3);
+  expect(run("unknown").exitCode).toBe(2);
+});
+
+// 試験用に台帳を複製する補助（未使用の警告を避けるため export）
+export const copyLedger = (from: string, to: string) => cp(from, to, { recursive: true });

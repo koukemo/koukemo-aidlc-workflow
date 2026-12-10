@@ -30,7 +30,9 @@ cat > "$out/vendor.json" <<JSON
   "builtWith": "aidlc $("$AIDLC_EXE" version | awk '{print $2}') (bun $(bun_exec -e 'process.stdout.write(process.versions.bun)'))",
   "entrances": [$entrances],
   "bundleSha256": "$sha",
-  "external": { "yaml": "node_modules/yaml" }
+  "external": { "yaml": "node_modules/yaml" },
+  "coreSchema": "morivyx.core@0.2.yaml",
+  "coreSchemaSha256": "$(sha256sum "$out/morivyx.core@0.2.yaml" | cut -d' ' -f1)"
 }
 JSON
 echo "書き出しました: $out"

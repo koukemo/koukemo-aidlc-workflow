@@ -23,6 +23,7 @@ description: 組み合わせる上流プロジェクトと、その条件の扱�
 | `LICENSE.yaml`・`node_modules/yaml/LICENSE` | `yaml`のISCライセンス |
 | `node_modules/yaml/` | `yaml`のパッケージ（`package.json`・`dist/`） |
 | `LICENSE.unicode` | Unicode License V3（kernelの`unicode-nfc.js`から抜き出したもの） |
+| `morivyx.core@0.2.yaml` | MorivyxのCore Schema 0.2の定義（Apache-2.0。台帳の初期化に使う） |
 | `vendor.json` | 由来（リポジトリ、コミット、`yaml`の版、作成に使ったaidlcとBunの版、入口、SHA-256） |
 
 同梱物は`scripts/vendor-morivyx.sh`で作り、CIで固定した版から作り直して一致を確かめます。手で編集しません。

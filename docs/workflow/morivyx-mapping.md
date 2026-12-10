@@ -39,5 +39,6 @@ Morivyxは、記録を混同してはいけない4つの面に分けます。各
 
 ## 確認が要る点
 
-- MorivyxのCore 0.2で、Intent・Criterion・Option・Learningがどこまで独立した型として使えるか。足りない概念は、まず属性や関係で表し、足りなければMorivyx側の判断（Decision）として起票する。
+- （確認済み）MorivyxのCore 0.2には、Goal・Intent・Decision・Plan・Execution・Artifact・Verification・Observation・Knowledge・Learningに加え、Actor・Context・Constraint・Criterion・Option・ExternalSourceの型と、`interprets`・`addresses`・`selects`・`evaluates`などの関係がある。作業単位で使う概念はすべて型として表せる。
+- 高水準の作成・更新の入口があるのはDecisionだけで、ほかの型はChangeSetと候補要素を組み立てて提案する（`koukemo-ledger.ts`）。
 - 一つのリポジトリで複数のintentを回したとき、台帳を一つにするか、intentごとに分けるか。
