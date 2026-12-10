@@ -75,6 +75,26 @@ check_harness() {
     console.log(`OK: koukemo-personal の EXECUTE は期待どおり ${actual.length} 件（${harness}）`);
   ' "$grid" "$expected" "$harness"
 
+  step "4b. 同梱した Morivyx kernel（$harness・組み込み後）"
+  vendor="$dir/compose-project/.$harness/tools/koukemo-vendor"
+  bun_run -e '
+    const fs = require("fs");
+    const { createHash } = require("crypto");
+    const [vendor, harness] = process.argv.slice(1);
+    const meta = JSON.parse(fs.readFileSync(`${vendor}/vendor.json`, "utf8"));
+    const sha = createHash("sha256").update(fs.readFileSync(`${vendor}/morivyx-kernel.js`)).digest("hex");
+    if (sha !== meta.bundleSha256) { console.error(`NG: 同梱ファイルの SHA-256 が記録と違います（${harness}）`); process.exit(1); }
+    for (const f of ["LICENSE.morivyx", "NOTICE.morivyx", "LICENSE.yaml", "LICENSE.unicode"]) {
+      if (!fs.existsSync(`${vendor}/${f}`)) { console.error(`NG: 権利表示 ${f} がありません（${harness}）`); process.exit(1); }
+    }
+    const kernel = await import(`${vendor}/morivyx-kernel.js`);
+    const need = { packageReader: "readGraphPackage", validator: "validatePackage" };
+    for (const [ns, fn] of Object.entries(need)) {
+      if (typeof kernel[ns]?.[fn] !== "function") { console.error(`NG: ${ns}.${fn} を読めません（${harness}）`); process.exit(1); }
+    }
+    console.log(`OK: 同梱した kernel を組み込み後の tools から読めます（${harness}、${Object.keys(kernel).length} 入口、${sha.slice(0, 12)}）`);
+  ' "$vendor" "$harness"
+
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)
   printf '%s\n' "$doctor" | tail -3

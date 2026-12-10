@@ -97,10 +97,16 @@ scripts/check.sh
 - 外部のactionはコミットのSHAで固定し、権限は`contents: read`だけにしています。
 - 上流の版を上げるときは、`AIDLC_VERSION`と`AIDLC_INSTALLER_SHA256`（新しい版の`checksums.txt`にある`install.sh`の値）を同じ変更で更新します。
 
-## Morivyxの中核をBunから使えるかの確認
+## 同梱するMorivyxの中核
+
+台帳の道具が使うMorivyxのkernelは、1ファイルにまとめて`plugins/koukemo/tools/koukemo-vendor/`に同梱しています（[ADR-0004](adr/0004-typescript-ledger-tool.md)、[外部依存の表示](../THIRD_PARTY_NOTICES.md)）。
 
 ```sh
-scripts/check-morivyx-bun.sh
+# 版を変えるときは scripts/morivyx-pin.env を更新してから
+scripts/vendor-morivyx.sh       # 作り直して書き出す
+scripts/check-morivyx-bun.sh    # 作り直したものと同梱物の一致、Bunでの読取を確かめる
 ```
 
-`scripts/morivyx-pin.env`で固定した版のMorivyxを取得し、Node.jsで作った基準と、aidlc内蔵のBunで1ファイルにまとめたkernelの読取結果が一致するかを確かめます。Node.js 26.13.0以上とnpmが要ります。結果と判断は[ADR-0004](adr/0004-typescript-ledger-tool.md)にあります。CIでは`morivyx-bun`ジョブで実行します。
+- 依存はMorivyxのロックファイルどおりに入れ（`npm ci`）、`package.json`の`exports`に載っている入口だけを再公開します。入口の一覧は`scripts/lib/morivyx.sh`の`MORIVYX_ENTRANCES`です。
+- `scripts/check.sh`は、組み込み後の`.<harness>/tools/koukemo-vendor/`で検査値と権利表示を確かめ、Bunから読めることを確認します。
+- `scripts/check-morivyx-bun.sh`は、固定した版から作り直したファイル・同梱したファイル・`vendor.json`の記録の3つが一致すること、`node_modules`のない場所から同梱したファイルをBunで読んだ結果がNode.jsでの結果と一致することを確かめます。Node.js 26.13.0以上とnpmが要ります。CIでは`morivyx-bun`ジョブで実行します。
