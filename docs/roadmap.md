@@ -48,7 +48,7 @@ status: Draft
   - [x] R2.3b K1.2 成功条件の観測可能化（`scope-definition`への追記。要求の`extends`・`requires`）
   - [x] R2.3c K1.3 着手の判断（`approval-handoff`への追記。構想フェーズの要素を1つの提案にまとめる）
 - [x] R2.4 K2.2 設計判断の捕捉ステージを実装する（`koukemo-decision-capture`。上流の制約で開始フェーズの最後に置く）
-- [ ] R2.5 承認ゲートと採択を結ぶ（承認されなかった提案が台帳に入らないことを試験で確かめる）
+- [x] R2.5 承認ゲートと採択を結ぶ（承認されなかった提案が台帳に入らないことを試験で確かめる。`adopt-approved`、[ADR-0005](adr/0005-adopt-on-audited-approval.md)）
 - [ ] R2.6 公開できる小さな自作プロジェクト一つで通しで試し、気づきを記録する
 
 ## P3 構築の証拠

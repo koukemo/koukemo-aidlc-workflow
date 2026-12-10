@@ -35,7 +35,8 @@ fragments:
 3. Write `koukemo/proposals/requests/scope-definition.json` under the project
    root, replacing any earlier one. It takes in the K1.1 request with
    `extends`, so it can refer to the Goals by their keys; `requires` makes the
-   proposal fail unless every Goal has a criterion. One `core.criterion` per
+   proposal fail unless every Goal has a criterion; `adoptedWith` keeps it from
+   being adopted on its own, as in K1.1. One `core.criterion` per
    criterion (attributes `evaluationRule`, `method` with the observer folded
    in, `necessity`) and one `has_criterion` relation from its Goal:
 
@@ -43,6 +44,7 @@ fragments:
    {
      "format": "koukemo.ledger-proposal-request/0.1",
      "aidlc": { "intent": "<intent name>", "stage": "scope-definition", "workUnit": "K1.2" },
+     "adoptedWith": "approval-handoff",
      "extends": ["intent-capture.json"],
      "requires": [{ "type": "core.goal", "relation": "has_criterion" }],
      "elements": [

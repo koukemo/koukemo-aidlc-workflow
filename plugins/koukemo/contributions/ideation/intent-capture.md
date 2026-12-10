@@ -39,12 +39,15 @@ Do this after the assumptions are resolved, so the map reads the final
    `statement`, `beneficiaries` as a list, `scope`, and `horizon` only when
    stated), one `core.intent` element per Intent (attributes `motivation`,
    `priority`, and `interpretation` and `nonNegotiables` as a list when
-   present), and one `interprets` relation from each Intent to its Goal:
+   present), and one `interprets` relation from each Intent to its Goal.
+   `adoptedWith` keeps this proposal from being adopted on its own: approval
+   handoff takes it in, and the ideation elements are adopted once, together:
 
    ```json
    {
      "format": "koukemo.ledger-proposal-request/0.1",
      "aidlc": { "intent": "<intent name>", "stage": "intent-capture", "workUnit": "K1.1" },
+     "adoptedWith": "approval-handoff",
      "elements": [
        { "key": "G1", "type": "core.goal", "attributes": { "statement": "...", "beneficiaries": ["..."], "scope": "..." } },
        { "key": "I1", "type": "core.intent", "attributes": { "motivation": "...", "priority": "must" } },

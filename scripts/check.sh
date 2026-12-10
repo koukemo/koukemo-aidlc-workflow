@@ -3,7 +3,7 @@
 #   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
-#   4c. plugin sync での導入と台帳のコマンド  5. doctor
+#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  5. doctor
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
 #           AIDLC_EXE  aidlc の実行ファイル本体（既定: ~/.local/share/aidlc/active-executable の指す先）
@@ -140,6 +140,26 @@ check_harness() {
   printf '%s\n' "$second" | grep -q '"created": false' || { echo "NG: 2回目の ensure が台帳を再利用しません（$harness）" >&2; printf '%s\n' "$second" >&2; exit 1; }
   printf '%s\n' "$second" | grep -q '"valid": true' || { echo "NG: 台帳が検証に通りません（$harness）" >&2; printf '%s\n' "$second" >&2; exit 1; }
   echo "OK: aidlc koukemo-ledger ensure で台帳を既定の場所に作成・再利用・検証できます（$harness）"
+
+  step "4d. 承認ゲートと採択（$harness・本物の監査記録）"
+  # 監査記録は選ばれた intent に属する。GATE_* は AI-DLC 自身だけが書ける記録なので、
+  # 試験のためだけに AIDLC_ALLOW_DIRECT_AUDIT_EVENTS=1 で書く
+  in_sync engine intent create --scope feature --label check --arguments 'check adopt-approved' >/dev/null
+  gate() { (cd "$sync_dir" && AIDLC_ALLOW_DIRECT_AUDIT_EVENTS=1 "$AIDLC_EXE" engine audit append "$1" --field "Stage=$2" >/dev/null); }
+  goal_count() { in_sync koukemo-ledger list --type core.goal | grep -c '"type": "core.goal"' || true; }
+  mkdir -p "$sync_dir/koukemo/proposals/requests"
+  printf '%s\n' '{"format":"koukemo.ledger-proposal-request/0.1","aidlc":{"stage":"check-stage","workUnit":"check"},"elements":[{"key":"G1","type":"core.goal","attributes":{"statement":"s","beneficiaries":["b"],"scope":"c"}}]}' \
+    > "$sync_dir/koukemo/proposals/requests/check-stage.json"
+  in_sync koukemo-ledger propose koukemo/proposals/requests/check-stage.json >/dev/null
+  in_sync koukemo-ledger adopt-approved | grep -q '"adopted": \[\]' || { echo "NG: ゲートの結果がない提案を採択しました（$harness）" >&2; exit 1; }
+  sleep 1; gate GATE_REJECTED check-stage
+  in_sync koukemo-ledger adopt-approved | grep -q '"rejected": \[$' || { echo "NG: 差し戻した提案が rejected になりません（$harness）" >&2; exit 1; }
+  [ "$(goal_count)" -eq 0 ] || { echo "NG: 差し戻した提案が台帳に入りました（$harness）" >&2; exit 1; }
+  sleep 1; in_sync koukemo-ledger propose koukemo/proposals/requests/check-stage.json >/dev/null
+  sleep 1; gate GATE_APPROVED check-stage
+  in_sync koukemo-ledger adopt-approved | grep -q '"stage": "check-stage"' || { echo "NG: 承認した提案を採択しません（$harness）" >&2; exit 1; }
+  [ "$(goal_count)" -eq 1 ] || { echo "NG: 承認した提案が台帳にありません（$harness）" >&2; exit 1; }
+  echo "OK: 監査記録の承認だけを根拠に採択し、差し戻した提案は台帳に入りません（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)
