@@ -35,13 +35,13 @@ status: Draft
 - [x] R1.4 `plugin validate`・`plugin test`・`plugin build claude`を通す（`scripts/check.sh`）
 - [x] R1.5 GitHub Actionsで上の3つを自動で走らせる（`.github/workflows/check.yml`）
 - [x] R1.6 Codexでも組み込めるか確認する（`plugin build codex`。`scripts/check.sh`で常に確認）
-- [ ] R1.7 プラグインの道具（Bun）から`@morivyx/kernel`を読み込めるか確かめ、`@morivyx/kernel`の導入方法と版の固定を決める
+- [x] R1.7 プラグインの道具（Bun）から`@morivyx/kernel`を読み込めるか確かめ、`@morivyx/kernel`の導入方法と版の固定を決める（[ADR-0004の追記](adr/0004-typescript-ledger-tool.md#追記2026-12-10r17の確認結果)）
 
 ## P2 判断の縦断
 
 - [ ] R2.1 K0.1 台帳の準備を実装する
 - [x] R2.2 台帳を書く道具の形を決める（TypeScriptから`@morivyx/kernel`を呼ぶ。[ADR-0004](adr/0004-typescript-ledger-tool.md)）
-- [ ] R2.2a `tools/koukemo-ledger.ts`で、提案の書き込み・検証・採択を実装する
+- [ ] R2.2a 固定した版のkernelを1ファイルにまとめて`tools/`へ同梱する仕組みと権利表示を作り、`tools/koukemo-ledger.ts`で提案の書き込み・検証・採択を実装する
 - [ ] R2.3 K1.1〜K1.3を実装する
 - [ ] R2.4 K2.2 設計判断の捕捉ステージを実装する
 - [ ] R2.5 承認ゲートと採択を結ぶ（承認されなかった提案が台帳に入らないことを試験で確かめる）
