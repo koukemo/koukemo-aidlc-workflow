@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # 公開の点検で履歴全体を読む
 
       - name: 上流 aidlc を照合して導入
         run: |
@@ -42,6 +43,9 @@ jobs:
 
       - name: プラグインの検査
         run: scripts/check.sh
+
+      - name: 公開の点検（現状のファイルと履歴全体）
+        run: scripts/check-publication.sh
 
   morivyx-bun:
     runs-on: ubuntu-24.04

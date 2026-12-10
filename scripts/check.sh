@@ -210,9 +210,9 @@ check_harness() {
   step "4f. 公開範囲と公開前の点検（$harness・R5.1）"
   in_sync koukemo-ledger disclosure-check | grep -q '"skipped": true' || { echo "NG: 公開範囲が未定義なのに点検しました（$harness）" >&2; exit 1; }
   in_sync koukemo-ledger disclosure --set public | grep -q '"visibility": "public"' || { echo "NG: 公開範囲を決められません（$harness）" >&2; exit 1; }
-  printf 'contact: someone@mail.co.jp\n' > "$sync_dir/contact.md"
+  printf 'contact: someone@example.jp\n' > "$sync_dir/contact.md"
   checked=$(in_sync koukemo-ledger disclosure-check)
-  printf '%s\n' "$checked" | grep -q 'contact.md:1 メールアドレス: s\*\*\*@mail.co.jp' || { echo "NG: 公開前の点検がメールアドレスを挙げません（$harness）" >&2; printf '%s\n' "$checked" >&2; exit 1; }
+  printf '%s\n' "$checked" | grep -q 'contact.md:1 メールアドレス: s\*\*\*@example.jp' || { echo "NG: 公開前の点検がメールアドレスを挙げません（$harness）" >&2; printf '%s\n' "$checked" >&2; exit 1; }
   printf '%s\n' "$checked" | grep -q 'someone@' && { echo "NG: 点検の結果が文字列を伏せていません（$harness）" >&2; exit 1; }
   rm "$sync_dir/contact.md"
   echo "OK: 公開のときだけ、公開されるファイルを点検し、見つけた文字列を伏せて挙げます（$harness）"

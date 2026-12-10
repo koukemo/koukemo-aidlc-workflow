@@ -34,8 +34,8 @@ describe("公開範囲（K0.2）", () => {
     // 区分を変えても除外は保つ
     const file = join(project, DISCLOSURE_FILE);
     const current = JSON.parse(await readFile(file, "utf8"));
-    await writeFile(file, JSON.stringify({ ...current, allow: [{ match: "a@b.co", reason: "r" }] }));
-    expect((await setVisibility(project, "private")).allow).toEqual([{ match: "a@b.co", reason: "r" }]);
+    await writeFile(file, JSON.stringify({ ...current, allow: [{ match: "a@example.jp", reason: "r" }] }));
+    expect((await setVisibility(project, "private")).allow).toEqual([{ match: "a@example.jp", reason: "r" }]);
     await expect(setVisibility(project, "internal")).rejects.toMatchObject({ code: "DISCLOSURE_INVALID" });
   });
 
@@ -58,7 +58,7 @@ describe("公開範囲（K0.2）", () => {
 
 describe("公開前の点検（K3.4）", () => {
   test("非公開や未定義なら点検しない", async () => {
-    await put("a.md", "x@corp.example.co.jp\n");
+    await put("a.md", "x@corp.example.jp\n");
     expect(await disclosureCheck(project)).toMatchObject({ pass: true, skipped: true, visibility: "undefined" });
     await setVisibility(project, "private");
     expect(await disclosureCheck(project)).toMatchObject({ pass: true, skipped: true, visibility: "private" });
@@ -69,23 +69,23 @@ describe("公開前の点検（K3.4）", () => {
     await writeFile(join(project, TERMS_FILE), "AcmeCorp\n");
     const aws = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
     await put("docs/a.md", [
-      "contact: taro.yamada@mail.co.jp",
+      "contact: taro.yamada@example.jp",
       "host: build01.internal and 192.168.10.5",
       `key ${aws}`,
       "made for acmecorp",
-      "ok: someone@example.com, noreply@anthropic.com, git@github.com:x/y",
-      "allowed: team@public.example.org.jp",
+      "ok: someone@example.com, noreply@anthropic.com, git@github.com:x/y, schema@0.2.yaml",
+      "allowed: team@public.example.jp",
     ].join("\n"));
-    await put("ignored/b.md", "hidden@mail.co.jp\n");
+    await put("ignored/b.md", "hidden@example.jp\n");
     await put(".gitignore", "ignored/\n");
     const file = join(project, DISCLOSURE_FILE);
     const current = JSON.parse(await readFile(file, "utf8"));
-    await writeFile(file, JSON.stringify({ ...current, allow: [{ match: "team@public.example.org.jp", path: "docs", reason: "公開の窓口" }] }));
+    await writeFile(file, JSON.stringify({ ...current, allow: [{ match: "team@public.example.jp", path: "docs", reason: "公開の窓口" }] }));
     const result = await disclosureCheck(project);
     expect(result.pass).toBe(false);
     expect(result.allowed).toBe(2); // docs と、除外の一覧そのもの
     expect(result.findings).toEqual([
-      "docs/a.md:1 メールアドレス: t***@mail.co.jp",
+      "docs/a.md:1 メールアドレス: t***@example.jp",
       "docs/a.md:2 内部のホスト名: b***.internal",
       "docs/a.md:2 プライベートIP: 192.***",
       "docs/a.md:3 秘密情報らしい文字列（AWSのアクセスキー）: AKIA***",
@@ -97,10 +97,14 @@ describe("公開前の点検（K3.4）", () => {
     await rm(join(project, "docs"), { recursive: true });
     await put("record/sensor.md", result.findings.join("\n"));
     expect((await disclosureCheck(project)).findings).toEqual([]);
+    // リポジトリの外のテキスト（履歴の差分など）も読める
+    const outside = join(await mkdtemp(join(tmpdir(), "koukemo-include-")), "history.patch");
+    await writeFile(outside, "+ old@example.jp\n");
+    expect((await disclosureCheck(project, { include: [outside] })).findings).toEqual([`${outside}:1 メールアドレス: o***@example.jp`]);
   });
 
   test("伏せた文字列は規則に当たらない形になる", () => {
-    expect(mask("メールアドレス", "ab@c.io")).toBe("a***@c.io");
+    expect(mask("メールアドレス", "ab@example.jp")).toBe("a***@example.jp");
     expect(mask("秘密情報らしい文字列（秘密鍵）", "-----BEGIN PRIVATE KEY-----")).toBe("----***");
   });
 

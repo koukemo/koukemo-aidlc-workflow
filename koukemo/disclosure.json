@@ -1,0 +1,82 @@
+{
+  "format": "koukemo.disclosure/0.1",
+  "visibility": "public",
+  "allow": [
+    {
+      "match": "eemeli@gmail.com",
+      "reason": "外部依存yamlの著作権表示（ライセンス上残す。THIRD_PARTY_NOTICES.mdを参照）"
+    },
+    {
+      "match": "a@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "x@corp.example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "taro.yamada@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "team@public.example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "hidden@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "old@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "ab@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "someone@example.jp",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "build01.internal",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "192.168.10.5",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "-----BEGIN PRIVATE KEY-----",
+      "reason": "試験の架空の値（公開前の点検が当たることを確かめる）"
+    },
+    {
+      "match": "a@b.co",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "ab@c.io",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "hidden@mail.co.jp",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "someone@mail.co.jp",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "taro.yamada@mail.co.jp",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "team@public.example.org.jp",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    },
+    {
+      "match": "x@corp.example.co.jp",
+      "reason": "R5.1の試験の架空の値。R5.2でexample.jp系へ置き換え、履歴にだけ残る"
+    }
+  ]
+}
