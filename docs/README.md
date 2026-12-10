@@ -6,6 +6,10 @@ description: koukemo-aidlc-workflowの文書一覧。
 
 # 文書の入口
 
+## 使う
+
+- [導入と使い方](install.md)
+
 ## 構想と本体
 
 - [構想](concept.md)
