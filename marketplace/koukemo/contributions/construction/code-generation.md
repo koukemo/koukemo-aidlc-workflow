@@ -9,17 +9,19 @@ adds:
   sensors:
     - koukemo-disclosure
 fragments:
-  - anchor: before-step:1
+  - anchor: before-step:4
     order: 100
   - anchor: before-step:6
     order: 100
 ---
 
-## fragment: before-step:1
+## fragment: before-step:4
 
 ### Step (koukemo): Adopt what was approved so far
 
-Run `{{INVOKE}} koukemo-ledger adopt-approved`. It adopts only proposals whose
+Run this after the plan is approved (Step 3), before generation: until then
+the hooks stop commands that change files. Run
+`{{INVOKE}} koukemo-ledger adopt-approved`. It adopts only proposals whose
 stage (or unit) the person approved at its gate, such as an earlier unit's
 execution record; report in one line what it adopted and name any proposal
 under `failed`. If the ledger is missing, continue.
