@@ -32,3 +32,4 @@ description: koukemo-aidlc-workflowの文書一覧。
 - [ADR-0004: 台帳はTypeScriptの道具からMorivyxのNode.js中核を呼んで書く](adr/0004-typescript-ledger-tool.md)
 - [ADR-0005: 監査記録の承認を根拠に採択する](adr/0005-adopt-on-audited-approval.md)
 - [ADR-0006: 学びは次のintentの構想と一緒に採択する](adr/0006-learnings-adopted-with-next-intent.md)
+- [ADR-0007: build済みのプラグインをリポジトリに含めて配布する](adr/0007-ship-built-plugin.md)

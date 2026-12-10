@@ -1,0 +1,15 @@
+{
+  "name": "koukemo",
+  "owner": {
+    "name": "koukemo"
+  },
+  "description": "AIDLC plugin catalogue.",
+  "plugins": [
+    {
+      "name": "koukemo",
+      "source": ".",
+      "version": "0.1.0",
+      "description": "Records goals, decisions, verifications, observations and learnings from AI-DLC workflows into a Morivyx ledger. Unofficial; not affiliated with AWS."
+    }
+  ]
+}

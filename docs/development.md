@@ -173,6 +173,7 @@ run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name 
 - `seeds`は、採択を待っている学びの振り返りの提案と、その学び（`recommendedChange`が`Seed:`で始まるものが次の意図の種）を示します。次のintentの`intent-capture`は、要求`koukemo-learning-review.json`を`extends`で取り込みます（[ADR-0006](adr/0006-learnings-adopted-with-next-intent.md)）。
 - `disclosure`・`disclosure-check`は`plugins/koukemo/tools/koukemo-disclosure.ts`にあります。区分と除外は`koukemo/disclosure.json`、禁止語句は`koukemo/local/disclosure-terms.txt`（Gitから外れる）に置きます。試験は`plugins/koukemo/tests/disclosure.test.ts`、段階4fで導入したプロジェクトでも確かめます。
 - `scripts/check-publication.sh`は、公開のための規則の点検のうち機械でできるものを行います（[公開のための規則](publication-policy.md)）。CIでは履歴全体を取得して動かします。
+- `marketplace/koukemo`は配布用のbuildです（[ADR-0007](adr/0007-ship-built-plugin.md)）。`plugins/koukemo`を変えたら、同じ変更で`scripts/build-marketplace.sh`を実行して作り直します。`scripts/check.sh`の段階6が、作り直したものと一致するかを確かめます。`scripts/check-install.sh`は、リポジトリのマーケットプレイスからの導入も確かめます。
 - 段階4eでは、2つのintentを作り、前のintentの学びが次のintentの構想の承認で採択されることを、本物の監査記録で確かめます。
 - 段階4dでは、本物の監査記録に試験のためだけに`GATE_REJECTED`・`GATE_APPROVED`を書き、差し戻した提案が台帳に入らず、承認した提案だけが入ることを確かめます。
 - `koukemo-personal`の実行順の制約（左が右より先）は`plugins/koukemo/tests/expected-order.txt`に書き、段階4で照合します。

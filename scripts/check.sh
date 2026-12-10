@@ -4,6 +4,7 @@
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
 #   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4e. 学びから次の intent へ  4f. 公開前の点検  5. doctor
+#   6. 配布用の build の一致
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
 #           AIDLC_EXE  aidlc の実行ファイル本体（既定: ~/.local/share/aidlc/active-executable の指す先）
@@ -226,5 +227,8 @@ check_harness() {
 for harness in $harnesses; do
   check_harness "$harness"
 done
+
+step "6. 配布用の build（marketplace/koukemo）が plugins/koukemo と一致する"
+AIDLC_EXE="$AIDLC_EXE" "$repo/scripts/build-marketplace.sh" --check
 
 printf '\nすべての検査に合格しました\n'

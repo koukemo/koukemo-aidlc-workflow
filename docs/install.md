@@ -31,34 +31,35 @@ sh ./install.sh --version 2.12.0 --yes
 aidlc version
 ```
 
-## 2. プラグインをbuildする
+## 2. Claude Codeに導入する
 
-このリポジトリを取得し、Claude Code用のプラグインとローカルのマーケットプレイスを`dist/`に作ります。
+このリポジトリは、build済みのプラグイン（`marketplace/koukemo`）を含むマーケットプレイスです。登録し、対象のプロジェクトのフォルダで導入します。リポジトリを公開するまでは、下の「手元でbuildしたものを使う場合」の手順を使います。
+
+```sh
+claude plugin marketplace add koukemo/koukemo-aidlc-workflow
+cd <対象のプロジェクト>
+claude plugin install koukemo@koukemo-aidlc-workflow --scope project
+aidlc config
+```
+
+### 手元でbuildしたものを使う場合
+
+このリポジトリを変えて試すときは、`dist/`にbuildし、ローカルのマーケットプレイス`koukemo-local`から導入します。`scripts/check-install.sh`を使うと、使い捨ての設定で、導入から台帳の作成までを先に確かめられます。手元の`~/.claude`は変えません。
 
 ```sh
 git clone https://github.com/koukemo/koukemo-aidlc-workflow.git
 cd koukemo-aidlc-workflow
 scripts/build-dist.sh
-```
-
-`scripts/check-install.sh`を使うと、使い捨ての設定で、導入から台帳の作成までを先に確かめられます。手元の`~/.claude`は変えません。
-
-## 3. Claude Codeに導入する
-
-マーケットプレイスを登録し、対象のプロジェクトのフォルダで導入します。
-
-```sh
-claude plugin marketplace add "<このリポジトリ>/dist"
+claude plugin marketplace add "$PWD/dist"
 cd <対象のプロジェクト>
 claude plugin install koukemo@koukemo-local --scope project
-aidlc config
 ```
 
 Claude Codeを起動すると、セッションの開始時にプラグインのフックが`aidlc engine plugin sync`を実行し、ステージへの追記を組み込みます。`aidlc engine plugin list`で`koukemo`が`current`になっていれば導入できています。
 
 Codex向けのbuild出力（`dist/codex`）も作られますが、Codexへの導入の経路はまだ確かめていません。
 
-## 4. ワークフローを始める
+## 3. ワークフローを始める
 
 Claude Codeで`/aidlc`を実行し、作りたいものを書きます。スコープは`koukemo-personal`を選びます。提案されなければ、`koukemo-personal`で進めるよう伝えます。
 
@@ -107,8 +108,8 @@ aidlc koukemo-ledger disclosure-check          # 公開前の点検
 ## 外す
 
 ```sh
-claude plugin uninstall koukemo@koukemo-local
-claude plugin marketplace remove koukemo-local
+claude plugin uninstall koukemo@koukemo-aidlc-workflow
+claude plugin marketplace remove koukemo-aidlc-workflow
 ```
 
 台帳（`koukemo/ledger`）と提案（`koukemo/proposals`）は、プロジェクトに残ります。不要なら、プロジェクトの判断で消します。
