@@ -20,6 +20,8 @@ mkdir -p "$out"
 for harness in claude codex; do
   BUN_BE_BUN=1 "$AIDLC_EXE" "$tools/aidlc-plugin-build.ts" "$plugin" "$harness" "$out/$harness" >/dev/null
 done
+# セッション開始の組み込みが上流のフックと競合して失敗するので、再試行させる（#62）
+BUN_BE_BUN=1 "$AIDLC_EXE" "$repo/scripts/lib/patch-hooks.ts" "$out/claude"
 
 mkdir -p "$out/.claude-plugin"
 BUN_BE_BUN=1 "$AIDLC_EXE" --no-install -e '

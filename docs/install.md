@@ -55,7 +55,7 @@ cd <対象のプロジェクト>
 claude plugin install koukemo@koukemo-local --scope project
 ```
 
-Claude Codeを起動すると、セッションの開始時にプラグインのフックが`aidlc engine plugin sync`を実行し、ステージへの追記を組み込みます。`aidlc engine plugin list`で`koukemo`が`current`になっていれば導入できています。
+Claude Codeを起動すると、セッションの開始時にプラグインのフックが`aidlc engine plugin sync`を実行し、ステージへの追記を組み込みます。`aidlc engine plugin list`で`koukemo`が`current`になり、`.claude/scopes/koukemo-personal.md`があれば導入できています。スコープのファイルが無いときは、`AIDLC_HARNESS_DIR=.claude AIDLC_HARNESS_NAME=claude aidlc engine plugin sync`を実行してください（セッション開始時の組み込みは、上流のフックと競合すると失敗することがあり、フックは3回まで試し直します）。
 
 Codex向けのbuild出力（`dist/codex`）も作られますが、Codexへの導入の経路はまだ確かめていません。
 
