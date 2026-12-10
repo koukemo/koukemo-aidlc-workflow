@@ -1,0 +1,6 @@
+# 組み込み後のステージ本文に入っているべき文言。<フェーズ>/<ステージ> と文言をタブで区切る
+initialization/state-init	aidlc koukemo-ledger ensure
+initialization/state-init	  - koukemo-ledger-manifest
+ideation/intent-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/intent-capture.json
+ideation/intent-capture	  - koukemo-goal-intent-map
+ideation/intent-capture	Ask whether any Goal is a solution (K1.1)

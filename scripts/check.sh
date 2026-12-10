@@ -12,6 +12,7 @@ set -eu
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 plugin="$repo/plugins/koukemo"
 expected="$plugin/tests/expected-koukemo-personal.txt"
+fragments="$plugin/tests/expected-fragments.txt"
 harnesses=${HARNESSES:-"claude codex"}
 data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}/aidlc
 
@@ -102,7 +103,7 @@ check_harness() {
     console.log(`OK: 同梱した kernel を組み込み後の tools から読めます（${harness}、${Object.keys(kernel).length} 入口、${sha.slice(0, 12)}）`);
   ' "$vendor" "$harness"
 
-  step "4c. plugin sync で導入したプロジェクトの state-init と台帳のコマンド（$harness）"
+  step "4c. plugin sync で導入したプロジェクトの追記と台帳のコマンド（$harness）"
   # 利用者の導入（plugin sync）と同じ経路で、build 出力をプラグインとして組み込む。
   # 手元の Claude・Codex の設定は読まないよう、存在しない一覧を指す
   sync_dir="$dir/sync-project"
@@ -113,10 +114,14 @@ check_harness() {
       AIDLC_PLUGIN_ROOT="$dir/build" "$AIDLC_EXE" "$@")
   }
   in_sync engine plugin sync >/dev/null
-  stage="$sync_dir/.$harness/aidlc-common/stages/initialization/state-init.md"
-  grep -q 'aidlc koukemo-ledger ensure' "$stage" || { echo "NG: state-init に台帳の準備の追記がありません（$harness）" >&2; exit 1; }
-  grep -q '^  - koukemo-ledger-manifest$' "$stage" || { echo "NG: state-init の produces に koukemo-ledger-manifest がありません（$harness）" >&2; exit 1; }
-  echo "OK: state-init に K0.1 の追記があります（$harness）"
+  stages="$sync_dir/.$harness/aidlc-common/stages"
+  count=0
+  while IFS='	' read -r stage text; do
+    case $stage in ''|'#'*) continue ;; esac
+    grep -qF -- "$text" "$stages/$stage.md" || { echo "NG: $stage に「$text」がありません（$harness）" >&2; exit 1; }
+    count=$((count + 1))
+  done < "$fragments"
+  echo "OK: 組み込み後のステージ本文に追記が $count 件あります（$harness）"
   first=$(in_sync koukemo-ledger ensure)
   printf '%s\n' "$first" | grep -q '"created": true' || { echo "NG: aidlc koukemo-ledger ensure が台帳を作りません（$harness）" >&2; printf '%s\n' "$first" >&2; exit 1; }
   [ -f "$sync_dir/koukemo/ledger/koukemo-ledger.json" ] || { echo "NG: 既定の場所に台帳がありません（$harness）" >&2; exit 1; }
