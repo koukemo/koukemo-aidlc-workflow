@@ -23,7 +23,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 | フェーズ | 上流の主なステージ | 作業単位 | 主に残るMorivyxの記録 |
 | --- | --- | --- | --- |
-| 0 初期化 | `workspace-detection` `state-init` `workspace-scaffold` | K0.1 台帳の準備 / K0.2 公開範囲の判定 | Context, Actor, Constraint |
+| 0 初期化 | `workspace-detection` `state-init` `workspace-scaffold` | K0.1 台帳の準備 / K0.2 公開範囲の判定（実装は構想の`approval-handoff`） | Context, Actor, Constraint |
 | 1 構想 | `intent-capture` `scope-definition` `feasibility` `approval-handoff` | K1.1 目標と意図の分離 / K1.2 成功条件の観測可能化 / K1.3 着手の判断 | Goal, Intent, Criterion, Decision |
 | 2 開始 | `requirements-analysis` `domain-design` `contract-design` `units-generation` `delivery-planning` | K2.1 要求と目標の接続 / K2.2 設計判断の捕捉 / K2.3 計画と判断の接続 | Artifact（要求）, Decision, Option, Plan |
 | 3 構築 | `functional-design` `code-generation` `build-and-test` `ci-pipeline` | K3.1 実行と成果物の記録 / K3.2 検証の記録 / K3.3 追跡の点検 / K3.4 公開前の点検 | Execution, Artifact, Verification |
@@ -66,11 +66,12 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 成果物と台帳を公開する前提か、非公開かを最初に決める |
-| 実現方法 | 追記：`workspace-detection` |
-| 成果物 | `koukemo-disclosure-boundary`（公開・非公開の区分、公開してはならない情報の種類） |
-| 台帳への提案 | Constraint（公開範囲）、Context（対象リポジトリ、信頼境界。K0.1から移した） |
-| 人の判断 | 公開・非公開の区分 |
+| 目的 | 成果物と台帳を公開する前提か、非公開かを決める |
+| 実現方法 | 追記：`approval-handoff`（手順2の前に質問、手順5の前に区分の記録と提案）。初期化フェーズの`workspace-detection`に置く予定だったが、初期化フェーズにはゲートがなく、台帳も`state-init`まで無いため、最初にゲートで判断を採択できる構想の最後に置いた（R5.1） |
+| 人の判断 | 公開・非公開の区分と、禁止語句の有無。区分が決まっていれば（`aidlc koukemo-ledger disclosure`が`defined: true`）尋ねない |
+| 成果物 | `koukemo-disclosure-boundary`（区分、公開してはならない情報の種類、禁止語句の数、除外とその理由）と、機械が読む`koukemo/disclosure.json`（区分と除外`allow`。公開してよい内容だけ） |
+| 禁止語句 | 取引先名や社内の名前は、`koukemo/local/disclosure-terms.txt`に人が自分で書く。この場所は自身の`.gitignore`でGitから外れる。質問の答えや会話には書かない（監査記録に残るため） |
+| 台帳への提案 | 構想の提案に、Constraint（キー`B1`。公開なら`severity: blocking`）、Context（キー`X1`、信頼境界）、各Intentからの`constrained_by`。台帳に`B1`が既にあれば足さない |
 | 後続への影響 | 「公開」のとき、K3.4のセンサーが働く |
 
 ---
@@ -199,10 +200,12 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 公開する前提のプロジェクトで、成果物と台帳に公開してはならない情報が入っていないかを点検する |
-| 実現方法 | センサー：`aidlc-koukemo-disclosure`（K0.2が「公開」のときだけ働く） |
-| 判定 | メールアドレス、内部のホスト名、秘密情報らしい文字列、K0.2で指定した語句 |
-| 人の判断 | 誤検出の扱い。除外は理由つきで記録する |
+| 目的 | 公開する前提のプロジェクトで、公開されるファイル（成果物・台帳・コード）に公開してはならない情報が入っていないかを点検する |
+| 実現方法 | センサー：`aidlc-koukemo-disclosure`（`code-generation`と`build-and-test`へ`adds.sensors`で結ぶ。助言のみ）。同じ点検を`aidlc koukemo-ledger disclosure-check`でも呼べる |
+| 対象 | Gitで公開されるファイル（追跡中と、無視されていない未追跡のもの。1MiBまでのテキスト）。`koukemo/local/`は除く。Gitが使えなければ`.git`・`node_modules`を除いてたどる |
+| 判定 | メールアドレス（例示用のドメインと送信専用の宛先を除く）、内部のホスト名とプライベートIP、秘密情報らしい文字列（クラウドのアクセスキー、GitHubのトークン、APIキー、秘密鍵）、禁止語句。K0.2が「非公開」なら`skipped`で合格、区分が未定義なら終了コード127（点検しない） |
+| 出力 | 見つけた文字列は伏せる。禁止語句は語句を出さず、番号で示す。センサーの出力は記録に残るため。伏せた形はどの規則にも当たらないので、次の点検で再び見つからない |
+| 人の判断 | 誤検出の扱い。`koukemo/disclosure.json`の`allow`に、文字列と理由（必要なら`path`）を書いて除く |
 
 ---
 

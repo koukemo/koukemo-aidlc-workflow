@@ -6,6 +6,8 @@ adds:
     - koukemo-personal
   produces:
     - koukemo-execution-record
+  sensors:
+    - koukemo-disclosure
 fragments:
   - anchor: before-step:1
     order: 100

@@ -11,6 +11,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { disclosureCheck, disclosureStatus, setVisibility } from "./koukemo-disclosure.ts";
 import * as kernel from "./koukemo-vendor/morivyx-kernel.js";
 
 const { canonical, changeset: changeSetApi, packageReader, packageWriter, proposalReview, ledgerStore, validator, yamlWriter } =
@@ -878,6 +879,8 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
   trace   [--ledger <dir>] [--proposals <dir>]                          追跡の点検（検証のない判定基準など）
   seeds   [--proposals <dir>]                                           採択を待っている学び（次の intent の種）
+  disclosure [--set public|private]                                     公開範囲（K0.2）を示す・決める
+  disclosure-check                                                      公開前の点検（K3.4）。public のときだけ点検する
   adopt-approved [--ledger <dir>] [--proposals <dir>]                   承認されたステージの提案だけを採択する
   record-execution --manifest <source-manifest.json> [--outcome <o>] [--inputs <a,b>] [--intent <name>] [--max-files <n>]
           code-generation の単位の実行と成果物を提案する（要求は proposals/requests/code-generation-<unit>.json）
@@ -944,6 +947,10 @@ export async function main(argv: string[]): Promise<number> {
     result = await adoptApproved(ledger, flags.get("proposals") ?? defaults.proposals, readGateEvents());
   } else if (command === "trace" && positional.length === 0) {
     result = await traceReport(ledger, flags.get("proposals") ?? defaults.proposals);
+  } else if (command === "disclosure" && positional.length === 0) {
+    result = flags.has("set") ? await setVisibility(projectDir(), flags.get("set")!) : await disclosureStatus(projectDir());
+  } else if (command === "disclosure-check" && positional.length === 0) {
+    result = await disclosureCheck(projectDir());
   } else if (command === "seeds" && positional.length === 0) {
     result = await pendingLearnings(flags.get("proposals") ?? defaults.proposals);
   } else if (command === "list" && positional.length === 0) {

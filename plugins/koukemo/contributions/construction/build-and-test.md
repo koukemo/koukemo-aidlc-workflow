@@ -8,6 +8,7 @@ adds:
     - koukemo-verification-record
   sensors:
     - koukemo-trace
+    - koukemo-disclosure
 fragments:
   - anchor: before-step:1
     order: 100

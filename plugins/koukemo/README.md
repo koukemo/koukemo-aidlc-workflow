@@ -9,7 +9,7 @@ AI-DLCのワークフローから、目標・判断・検証・観測・学び�
 | `stages/` | 新ステージ`koukemo-decision-capture`（K2.2）・`koukemo-learning-review`（K4.2） |
 | `scopes/` | 個人開発向けのスコープ`koukemo-personal` |
 | `memory/templates/` | 追記と新ステージの成果物のテンプレート |
-| `sensors/`・`tools/` | 追跡の点検センサー（K3.3）と、台帳の道具`koukemo-ledger` |
+| `sensors/`・`tools/` | 追跡の点検（K3.3）と公開前の点検（K3.4）のセンサー、台帳の道具`koukemo-ledger`、公開範囲の道具`koukemo-disclosure.ts` |
 | `tests/` | 台帳の道具の試験と、組み込み後の期待値 |
 
 - 本体の設計：[フェーズと作業単位](../../docs/workflow/phases-and-work-units.md)

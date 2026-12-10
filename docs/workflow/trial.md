@@ -35,7 +35,7 @@ Claude Codeで`/aidlc`を実行し、何を作るかを書きます。スコー�
 | `state-init` | K0.1 | `koukemo/ledger`ができ、`koukemo-ledger-manifest`に検証の結果がある |
 | `intent-capture` | K1.1 | `koukemo-goal-intent-map`のGoalが解決方法になっていない。提案ファイルのパスが示される |
 | `scope-definition` | K1.2 | すべてのGoalに、ほかの人でも判定できる基準がある |
-| `approval-handoff` | K1.3 | 退けた案に「やらない」がある。まとめた提案のパスが示される |
+| `approval-handoff` | K1.3・K0.2 | 退けた案に「やらない」がある。まとめた提案のパスが示される。初回は公開・非公開を尋ねられ、禁止語句を会話に書かないよう案内される |
 | `koukemo-decision-capture` | K2.2 | 冒頭の`adopt-approved`で構想の提案が採択される。記録する判断を選ばされる。小さすぎる判断が候補にない |
 | `requirements-analysis` | K2.1 | 冒頭の`adopt-approved`で構想のGoalが入る。`koukemo-requirement-goal-links`で、つながらない要求に理由がある |
 | `delivery-planning` | K2.3 | Boltごとの計画と、それが追うGoalが示される |
