@@ -74,4 +74,7 @@ options set aside (including not doing it) and the revisit triggers from
 `koukemo-go-decision`. Give the path of the proposal file
 `koukemo-ledger propose` printed and say that it holds every ideation element
 (Goals, Intents, criteria and this decision): approving this gate approves that
-proposal, and it enters the ledger only when it is adopted after approval.
+proposal. It enters the ledger when `koukemo-ledger adopt-approved` next runs
+(at the start of design decision capture, or by hand) and finds this gate
+approved in the audit trail; if the person requests changes, it is never
+adopted, and the revised stage proposes again.

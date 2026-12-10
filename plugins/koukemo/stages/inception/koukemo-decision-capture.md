@@ -62,10 +62,15 @@ recorded.
 Read the requirements, the units of work and their dependencies, and, when
 they exist, `decisions.md` from domain design, the contract summary from
 contract design, the bolt plan from delivery planning, and
-`koukemo-go-decision` from approval handoff. Run
+`koukemo-go-decision` from approval handoff.
+
+Run `{{INVOKE}} koukemo-ledger adopt-approved` first. It adopts into the ledger
+only the proposals whose stage the person approved at its gate, as the AI-DLC
+audit trail records it, and leaves the rest alone; report in one line what it
+adopted, and name any proposal under `failed`. Then run
 `{{INVOKE}} koukemo-ledger list --type core.goal` to get the approved Goals and
 their stable IDs; an empty list means the ideation proposal has not been
-adopted yet.
+approved yet.
 
 ### Step 2: Choose the Decisions to Record
 

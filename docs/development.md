@@ -125,6 +125,7 @@ aidlc koukemo-ledger propose <要求.json>        # 提案ファイルを書く�
 aidlc koukemo-ledger adopt <提案.json>          # 承認した提案を採択する
 aidlc koukemo-ledger status
 aidlc koukemo-ledger list --type core.goal         # 台帳の要素（関係を除く）。承認済みのGoalのstable IDを引く
+aidlc koukemo-ledger adopt-approved             # ゲートで承認されたステージの提案だけを採択する
 aidlc koukemo-ledger paths                      # 既定の場所
 ```
 
@@ -146,8 +147,11 @@ run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name 
 
 - 要求の要素は`key`で互いを参照できます。関係（`relation`）の`source`・`target`には`key`か既存のstable IDを書きます。述語は`interprets`と`core.interprets`のどちらで書いてもかまいません。
 - `extends`（要求ファイルからの相対パスの配列）で、先に書いた要求を取り込めます。取り込んだ要素は先に並び、元の要求のAI-DLCの文脈を保ちます。この要求からも、それらの`key`を参照できます。循環は誤りになります。
+- `adoptedWith`（ステージ名）があれば、その提案は単独では採択しません。指定したステージの提案に取り込まれて、一緒に採択されます。
+- `adopt-approved`は、AI-DLCの監査記録（`aidlc engine audit history`）で、提案の後の最初のゲートの結果が承認だった提案だけを採択します。採択した提案は`adopted/`、差し戻された提案は`rejected/`、置き換えられた提案は`superseded/`に移します（[ADR-0005](adr/0005-adopt-on-audited-approval.md)）。
 - `requires`（`{ "type", "relation" }`の配列）は完了の条件です。取り込んだものを含め、`type`の要素がすべて`relation`の起点になっていなければ、`REQUEST_INCOMPLETE`で止まります。
 - 追記の本文に載せた要求の例（`koukemo.ledger-proposal-request/0.1`を含む`json`のコードブロック）は、単体試験がすべて取り出し、本文どおり`requests/<ステージ>.json`に置いて、提案・採択できることを確かめます。
+- 段階4dでは、本物の監査記録に試験のためだけに`GATE_REJECTED`・`GATE_APPROVED`を書き、差し戻した提案が台帳に入らず、承認した提案だけが入ることを確かめます。
 - `koukemo-personal`の実行順の制約（左が右より先）は`plugins/koukemo/tests/expected-order.txt`に書き、段階4で照合します。
 - 組み込み後のステージ本文に入っているべき文言は`plugins/koukemo/tests/expected-fragments.txt`に書き、`scripts/check.sh`の段階4cで照合します。
 - 失敗したときは、台帳を変えず、一時領域も残しません。主な失敗：`PROPOSAL_INVALID`（Schemaに合わない）、`PROPOSAL_STALE`（提案後に台帳が進んだ）、`PROPOSAL_TAMPERED`（提案ファイルが検証後に変更された）。

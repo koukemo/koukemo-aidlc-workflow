@@ -25,7 +25,11 @@ default locations; the person can move the ledger later.
    `koukemo-ledger-manifest` under `## Status`, tell the person in one line, and
    continue: a missing ledger must not block the workflow. Never create, edit
    or delete files inside the ledger by hand.
-3. Write `koukemo-ledger-manifest` to this stage's engine-resolved record dir,
+3. Run `{{INVOKE}} koukemo-ledger adopt-approved`. When a workflow resumes, it
+   adopts the proposals whose stage was approved at its gate since the last
+   run; it never adopts a proposal the person did not approve. Its result
+   goes under `## Status`. On a new workflow it finds nothing to do.
+4. Write `koukemo-ledger-manifest` to this stage's engine-resolved record dir,
    filling every section of its template from the JSON: `## Ledger` (`ledger`,
    `proposals` as project-relative paths, and `created`), `## Morivyx`
    (`morivyx.commit`, `morivyx.schema`, `morivyx.schemaDigest`), `## Actors`

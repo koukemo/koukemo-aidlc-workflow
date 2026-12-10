@@ -29,7 +29,9 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 3 構築 | `functional-design` `code-generation` `build-and-test` `ci-pipeline` | K3.1 実行と成果物の記録 / K3.2 検証の記録 / K3.3 追跡の点検 / K3.4 公開前の点検 | Execution, Artifact, Verification |
 | 4 運用 | `observability-setup` `feedback-optimization` `incident-response` | K4.1 観測の記録 / K4.2 学びの振り返り | Observation, Learning（次のGoal・Decisionへの提案） |
 
-構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。
+構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。K1.1・K1.2の要求は`adoptedWith: approval-handoff`を持ち、単独では採択されません。
+
+採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。`state-init`（再開時）と`koukemo-decision-capture`の始めに呼びます。
 
 フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
 

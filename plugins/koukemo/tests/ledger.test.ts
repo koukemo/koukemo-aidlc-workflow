@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, defaultPaths, ensureLedger, initLedger, list, propose, status,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, initLedger, list, propose, status,
+  type GateEvent,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
+import * as kernel from "../tools/koukemo-vendor/morivyx-kernel.js";
+
+const readGraph = (dir: string) => (kernel as any).packageReader.readGraphPackage(dir);
 
 let work: string;
 let ledger: string;
@@ -269,6 +273,127 @@ test("list は採択した要素を型で絞って返し、関係は含めない
   expect(goals[0]).toMatchObject({ reviewState: "approved", aidlc: { stage: request().aidlc.stage } });
   expect(goals[0].id).toMatch(/^urn:uuid:/);
   expect((await list(ledger)).some((e: any) => e.type.startsWith("core.interprets"))).toBe(false);
+});
+
+describe("adopt-approved（承認ゲートと採択）", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  const gate = (event: GateEvent["event"], s: number, stages: string[]): GateEvent => ({ event, timestamp: at(s).replace(/\.\d+Z$/, "Z"), stages });
+  const stageRequest = (stage: string): ProposalRequest => ({ ...request(), aidlc: { ...request().aidlc, stage } });
+  const goals = async () => (await list(ledger, { type: "core.goal" })).length;
+
+  beforeEach(async () => {
+    await initLedger(ledger, { humanName: "tester" });
+  });
+
+  test("ゲートの結果がない提案・承認より後（同じ秒を含む）の提案は採択しない", async () => {
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const before = await snapshot(ledger);
+    const result = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 5, ["intent-capture"]), gate("GATE_APPROVED", 10, ["intent-capture"])]);
+    expect(result.pending).toHaveLength(1);
+    expect(result.adopted).toHaveLength(0);
+    expect(await snapshot(ledger)).toEqual(before);
+  });
+
+  test("提案の後に承認されたら採択し、承認者は人、時刻は承認の時刻", async () => {
+    const { path } = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const result = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["intent-capture"])]);
+    expect(result.adopted).toHaveLength(1);
+    expect(await goals()).toBe(1);
+    expect(await Bun.file(path).exists()).toBe(false);
+    expect(await Bun.file(join(proposals, "adopted", basename(path))).exists()).toBe(true);
+    const contents = await readGraph(ledger);
+    const manifest = JSON.parse(await readFile(join(ledger, "koukemo-ledger.json"), "utf8"));
+    expect(contents.approvals.length > 0 && contents.approvals.every((a: any) => a.actor === manifest.actors.human && Date.parse(a.approvedAt) === Date.parse(at(20)))).toBe(true);
+    // 2回目は何もしない
+    const again = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["intent-capture"])]);
+    expect([again.adopted, again.pending, again.rejected, again.superseded, again.failed].flat()).toHaveLength(0);
+  });
+
+  test("提案の後に差し戻されたら、後で承認されても採択しない", async () => {
+    const { path } = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const before = await snapshot(ledger);
+    const result = await adoptApproved(ledger, proposals, [
+      gate("GATE_REJECTED", 20, ["intent-capture"]), gate("GATE_APPROVED", 30, ["intent-capture"]),
+    ]);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.adopted).toHaveLength(0);
+    expect(await snapshot(ledger)).toEqual(before);
+    expect(await Bun.file(join(proposals, "rejected", basename(path))).exists()).toBe(true);
+  });
+
+  test("同じステージの古い提案は採択せず、最新の提案だけを採択する", async () => {
+    const old = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const fresh = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(15) });
+    const result = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["intent-capture"])]);
+    expect(result.superseded.map((o) => o.proposal)).toEqual([basename(old.path)]);
+    expect(result.adopted.map((o) => o.proposal)).toEqual([basename(fresh.path)]);
+    expect(await goals()).toBe(1);
+  });
+
+  test("ほかのステージの承認では採択せず、まとめて承認したゲート（Gate Stages）では採択する", async () => {
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const other = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["scope-definition"])]);
+    expect(other.adopted).toHaveLength(0);
+    const together = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["scope-definition", "intent-capture"])]);
+    expect(together.adopted).toHaveLength(1);
+  });
+
+  test("adoptedWith の提案は、自分のゲートが承認されても単独では採択しない", async () => {
+    await propose(ledger, { ...stageRequest("intent-capture"), adoptedWith: "approval-handoff" }, proposals, { recordedAt: at(10) });
+    const before = await snapshot(ledger);
+    const result = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["intent-capture"])]);
+    expect(result.pending).toHaveLength(1);
+    expect(await snapshot(ledger)).toEqual(before);
+  });
+
+  test("構想フェーズを通すと、まとめた提案だけが採択され、Goal は二重にならない", async () => {
+    const requests = join(work, "requests");
+    const ic = { ...stageRequest("intent-capture"), adoptedWith: "approval-handoff" };
+    const sd: ProposalRequest = {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "scope-definition", workUnit: "K1.2" }, adoptedWith: "approval-handoff",
+      extends: ["intent-capture.json"],
+      elements: [
+        { key: "C1", type: "core.criterion", attributes: { evaluationRule: "r", method: "m", necessity: "required" } },
+        { relation: "has_criterion", source: "goal", target: "C1" },
+      ],
+    };
+    const ah: ProposalRequest = {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "approval-handoff", workUnit: "K1.3" }, extends: ["scope-definition.json"],
+      elements: [
+        { key: "D1", type: "core.decision", attributes: { question: "q", rationale: "r", consequences: "c" } },
+        { key: "O1", type: "core.option", attributes: { description: "go" } },
+        { relation: "selects", source: "D1", target: "O1" },
+        { relation: "addresses", source: "D1", target: "goal" },
+      ],
+    };
+    await Bun.write(join(requests, "intent-capture.json"), JSON.stringify(ic));
+    await Bun.write(join(requests, "scope-definition.json"), JSON.stringify(sd));
+    await propose(ledger, ic, proposals, { recordedAt: at(10), baseDir: requests });
+    // 再開時などに途中で呼ばれても、構想の提案は採択されない
+    const midway = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 20, ["intent-capture"])]);
+    expect(midway.adopted).toHaveLength(0);
+    await propose(ledger, sd, proposals, { recordedAt: at(30), baseDir: requests });
+    await propose(ledger, ah, proposals, { recordedAt: at(50), baseDir: requests });
+    const result = await adoptApproved(ledger, proposals, [
+      gate("GATE_APPROVED", 20, ["intent-capture"]), gate("GATE_APPROVED", 40, ["scope-definition"]), gate("GATE_APPROVED", 60, ["approval-handoff"]),
+    ]);
+    expect(result.adopted.map((o) => o.stage)).toEqual(["approval-handoff"]);
+    expect(result.superseded.map((o) => o.stage).sort()).toEqual(["intent-capture", "scope-definition"]);
+    expect(await goals()).toBe(1);
+    expect((await list(ledger, { type: "core.criterion" })).length).toBe(1);
+    expect((await list(ledger, { type: "core.decision" })).length).toBe(1);
+  });
+
+  test("承認された提案が台帳の変化で古くなったら、採択せず報告する", async () => {
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    await propose(ledger, stageRequest("koukemo-decision-capture"), proposals, { recordedAt: at(11) });
+    const result = await adoptApproved(ledger, proposals, [
+      gate("GATE_APPROVED", 20, ["intent-capture"]), gate("GATE_APPROVED", 21, ["koukemo-decision-capture"]),
+    ]);
+    expect(result.adopted.map((o) => o.stage)).toEqual(["intent-capture"]);
+    expect(result.failed).toEqual([expect.objectContaining({ stage: "koukemo-decision-capture", error: "PROPOSAL_STALE" })]);
+    expect(await goals()).toBe(1);
+  });
 });
 
 describe("extends", () => {
