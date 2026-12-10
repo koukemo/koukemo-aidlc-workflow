@@ -174,6 +174,10 @@ check_harness() {
   [ "$(adopted_units)" = "u1-check" ] || { echo "NG: 単位のゲートで採択しません（$harness）" >&2; exit 1; }
   in_sync koukemo-ledger list --type core.execution | grep -q '"unit": "u1-check"' || { echo "NG: 実行の記録が台帳にありません（$harness）" >&2; exit 1; }
   echo "OK: source-manifest.json から実行と成果物を提案し、同じ単位のゲートの承認でだけ採択します（$harness）"
+  # K3.3：採択した成果物に検証がないことを追跡の点検が指摘する（助言なので終了コードは0）
+  traced=$(in_sync koukemo-ledger trace)
+  printf '%s\n' "$traced" | grep -q '"pass": false' && printf '%s\n' "$traced" | grep -q 'code-generation:u1-check/A0' || { echo "NG: 追跡の点検が検証のない成果物を挙げません（$harness）" >&2; printf '%s\n' "$traced" >&2; exit 1; }
+  echo "OK: 追跡の点検が検証のない成果物を挙げます（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

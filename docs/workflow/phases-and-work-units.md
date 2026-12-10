@@ -190,8 +190,8 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | 成果物から、計画・判断・目標までたどれるかを機械的に点検する |
-| 実現方法 | センサー：`aidlc-koukemo-trace`（`code-generation`と`build-and-test`へ`adds.sensors`で結ぶ） |
-| 判定 | たどれない成果物、結果のない判定基準を助言として出す。ゲートを止めるかは段階的に決める（初めは助言のみ） |
+| 実現方法 | センサー：`aidlc-koukemo-trace`（`build-and-test`へ`adds.sensors`で結ぶ。`code-generation`の時点では検証がまだないため結ばない）。同じ点検を`aidlc koukemo-ledger trace`でも呼べる |
+| 判定 | 検証のない判定基準・成果物（`source-change`）と、判定基準のないGoalを助言として出す。採択済みの要素に、まだ採択していない最新の提案を合わせて調べ、提案中の要素でだけ満たしているものは`satisfied_only_by_proposals`で分ける。台帳がなければ終了コード127（点検しない）。ゲートを止めるかは段階的に決める（初めは助言のみ） |
 
 ### K3.4 公開前の点検
 

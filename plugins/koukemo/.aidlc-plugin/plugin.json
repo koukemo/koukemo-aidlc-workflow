@@ -13,7 +13,8 @@
       "overlays": "contributions/",
       "scopes": "scopes/",
       "tools": "tools/",
-      "memory": "memory/"
+      "memory": "memory/",
+      "sensors": "sensors/"
     },
     "commands": {
       "koukemo-ledger": {
