@@ -82,9 +82,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | 「実現したい観測可能な状態（Goal）」と「それを人がどう解釈しているか（Intent）」を分ける |
 | 実現方法 | 追記：`intent-capture` |
 | 入力 | `intent-statement` |
-| 成果物 | `koukemo-goal-intent-map`（Goalごとに受益者、範囲、制約、時間軸。Intentごとに動機、優先、譲れない条件） |
-| 台帳への提案 | Goal, Intent, その関係 |
-| 人の判断 | Goalが「解決方法」になっていないか |
+| 成果物 | `koukemo-goal-intent-map`（Goalごとに受益者、範囲、時間軸。Intentごとに解釈するGoal、動機、優先、解釈、譲れない条件。各行に上流と同じ出典タグ） |
+| 台帳への提案 | Goal, Intent, `interprets`（Intent→Goal）。要求は`koukemo/proposals/requests/intent-capture.json` |
+| 人の判断 | Goalが「解決方法」になっていないか。`intent-capture`の承認ゲートで確かめてもらう |
+| 実装 | 手順6（完了の報告）の前に成果物と提案を作り、手順7（承認の依頼）の前にGoalの一覧と確認の問いを足す。テンプレート`memory/templates/koukemo-goal-intent-map.md` |
+| 注意 | 上流の`claim-sources`センサーがこの成果物も調べるので、`## Assumptions & Open Questions`の節と、各行の出典タグが要る。制約はK0.2・K2.1で扱い、ここでは提案しない |
 
 ### K1.2 成功条件の観測可能化
 

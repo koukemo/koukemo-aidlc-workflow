@@ -184,9 +184,11 @@ function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: 
     if ("key" in item) {
       return withRevision({ ...common, kind: "entity", id: keys.get(item.key)!, type: item.type, attributes: item.attributes });
     }
+    // 述語は "interprets" と "core.interprets" のどちらの書き方も受け付ける
+    const predicate = item.relation.replace(/^core\./, "");
     return withRevision({
-      ...common, kind: "relation", id: stableId(), type: `core.${item.relation}`,
-      attributes: { predicate: item.relation, source: resolveRef(item.source), target: resolveRef(item.target) },
+      ...common, kind: "relation", id: stableId(), type: `core.${predicate}`,
+      attributes: { predicate, source: resolveRef(item.source), target: resolveRef(item.target) },
     });
   });
 }
@@ -364,8 +366,12 @@ export async function status(ledger: string) {
 }
 
 /** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
-export function defaultPaths(projectDir = process.env.AIDLC_PROJECT_DIR ?? process.cwd()) {
-  const root = resolve(projectDir, "koukemo");
+export function projectDir(): string {
+  return resolve(process.env.AIDLC_PROJECT_DIR ?? process.cwd());
+}
+
+export function defaultPaths(base = projectDir()) {
+  const root = resolve(base, "koukemo");
   return { ledger: join(root, "ledger"), proposals: join(root, "proposals") };
 }
 
@@ -404,7 +410,8 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   adopt   <proposal.json> [--ledger <dir>] [--approver <actor-id>]      承認した提案を採択する
   status  [--ledger <dir>]                                              台帳の状態
   paths                                                                 既定の場所
-既定の場所: <project>/koukemo/ledger と <project>/koukemo/proposals（<project> は AIDLC_PROJECT_DIR か現在のフォルダ）`;
+既定の場所: <project>/koukemo/ledger と <project>/koukemo/proposals（<project> は AIDLC_PROJECT_DIR か現在のフォルダ）
+相対パスは <project> から解決する`;
 
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -424,6 +431,10 @@ export async function main(argv: string[]): Promise<number> {
       positional.push(arg);
     }
   }
+  // 相対パスはプロジェクトの直下から解決する（aidlc から呼ばれたときの作業フォルダに依らない）
+  const fromProject = (path: string) => resolve(projectDir(), path);
+  for (const [name, value] of flags) if (["ledger", "proposals"].includes(name)) flags.set(name, fromProject(value));
+  for (let index = 0; index < positional.length; index++) positional[index] = fromProject(positional[index]);
   const defaults = defaultPaths();
   const ledger = flags.get("ledger") ?? defaults.ledger;
   let result: unknown;

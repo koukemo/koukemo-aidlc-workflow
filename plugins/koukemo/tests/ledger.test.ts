@@ -1,6 +1,7 @@
 // koukemo-ledger.ts の試験。aidlc 内蔵の Bun で実行する:
 //   BUN_BE_BUN=1 aidlc test plugins/koukemo/tests
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -223,14 +224,15 @@ test("CLI からも同じ操作ができ、既定の場所は AIDLC_PROJECT_DIR 
   const exe = process.execPath;
   const tool = join(import.meta.dir, "..", "tools", "koukemo-ledger.ts");
   const env = { ...process.env, BUN_BE_BUN: "1", AIDLC_PROJECT_DIR: work };
-  const run = (...args: string[]) => Bun.spawnSync([exe, "--no-install", tool, ...args], { env });
+  // 作業フォルダはプロジェクトの外。相対パスはプロジェクトの直下から解決される
+  const run = (...args: string[]) => Bun.spawnSync([exe, "--no-install", tool, ...args], { env, cwd: tmpdir() });
   const defaults = defaultPaths(work);
   const ensured = JSON.parse(run("ensure").stdout.toString());
   expect(ensured).toMatchObject({ created: true, ledger: defaults.ledger, proposals: defaults.proposals });
   expect(JSON.parse(run("ensure").stdout.toString()).created).toBe(false);
   const requestPath = join(work, "request.json");
   await Bun.write(requestPath, JSON.stringify(request()));
-  const proposed = run("propose", requestPath);
+  const proposed = run("propose", "request.json");
   expect(proposed.exitCode).toBe(0);
   const proposalPath = JSON.parse(proposed.stdout.toString()).path;
   expect(proposalPath.startsWith(defaults.proposals)).toBe(true);
@@ -244,6 +246,40 @@ test("CLI からも同じ操作ができ、既定の場所は AIDLC_PROJECT_DIR 
   const failed = run("adopt", proposalPath);
   expect(failed.exitCode).toBe(1);
   expect(JSON.parse(failed.stderr.toString()).error).toBe("PROPOSAL_STALE");
+});
+
+test("関係の述語は core. を付けても付けなくてもよい", async () => {
+  await initLedger(ledger, { humanName: "tester" });
+  const req = request();
+  req.elements[2] = { relation: "core.interprets", source: "intent", target: "goal" };
+  const { proposal } = await propose(ledger, req, proposals);
+  const relation = proposal.candidateElements.find((element: any) => element.kind === "relation");
+  expect(relation.type).toBe("core.interprets");
+  expect(relation.attributes.predicate).toBe("interprets");
+});
+
+describe("追記の本文にある提案の要求の例", () => {
+  const contributions = join(import.meta.dir, "..", "contributions");
+  const examples = [...new Bun.Glob("*/*.md").scanSync(contributions)].sort().flatMap((file) => {
+    const text = readFileSync(join(contributions, file), "utf-8");
+    return [...text.matchAll(/```json\n([\s\S]*?)\n\s*```/g)]
+      .map((match) => match[1].replace(/^ {3}/gm, ""))
+      .filter((json) => json.includes(PROPOSAL_REQUEST_FORMAT))
+      .map((json, index) => [`${file}#${index + 1}`, json] as const);
+  });
+
+  test("例が1件以上ある", () => {
+    expect(examples.length).toBeGreaterThan(0);
+  });
+
+  for (const [name, json] of examples) {
+    test(`${name} は Core 0.2 の検証に通り、採択できる`, async () => {
+      await initLedger(ledger, { humanName: "tester" });
+      const { path } = await propose(ledger, JSON.parse(json), proposals);
+      await adopt(ledger, path);
+      expect((await status(ledger)).valid).toBe(true);
+    });
+  }
 });
 
 // 試験用に台帳を複製する補助（未使用の警告を避けるため export）
