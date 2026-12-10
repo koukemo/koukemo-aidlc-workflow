@@ -86,3 +86,11 @@ scripts/check.sh
 - `aidlc`の場所は`~/.local/share/aidlc/active-executable`から求めます。別の場所の`aidlc`を使う場合は`AIDLC_EXE`に実行ファイル本体のパスを渡します。
 - 使い捨てのプロジェクトは一時フォルダに作り、終了時に消します。
 - スコープの所属を変えたときは、期待値のファイルも同じ変更で更新します。
+
+## CI
+
+`.github/workflows/check.yml`が、`main`へのpushとPRのたびに`scripts/check.sh`を実行します。
+
+- 上流の`install.sh`は、ワークフローに書いたSHA-256と照合してから、版を固定して実行します。
+- 外部のactionはコミットのSHAで固定し、権限は`contents: read`だけにしています。
+- 上流の版を上げるときは、`AIDLC_VERSION`と`AIDLC_INSTALLER_SHA256`（新しい版の`checksums.txt`にある`install.sh`の値）を同じ変更で更新します。
