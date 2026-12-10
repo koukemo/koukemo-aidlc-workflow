@@ -61,3 +61,18 @@ aidlc 2.12.0に内蔵のBun（1.4.4。Node.js互換の版は`26.3.0`と報告）
 ### 残る注意
 
 - Bunが報告するNode.js互換の版はNode.js本体の版ではない。Morivyxが将来、ライブラリの入口でも版を検査するようになった場合は、この判断を見直す。
+
+## 訂正（2026-12-10、#18）
+
+上の追記の「まとめたファイルを`node_modules`のない場所からBunで読む」確認は、**隔離できていなかった**。
+
+- Morivyxの`yaml-reader.js`は、読み込み時に`createRequire(...).resolve("yaml")`で`yaml`の内部ファイルを実行時に解決する。1ファイルにまとめてもこの解決は残る。
+- 確認が通っていたのは、Bunの自動インストールが実行時にnpmから`yaml@2.9.1`を取得していたためだった。自動インストールを止める`--no-install`を付けると`Cannot find package 'yaml'`で失敗する。`bun test`は自動インストールをしないため、R2.2a-2の試験で発覚した。
+
+直した内容：
+
+- `yaml`はまとめずに外部依存とし（`bun build --external yaml`）、Morivyxのロックファイルどおりに入れた`yaml`パッケージ（`package.json`・`LICENSE`・`dist/`）を`tools/koukemo-vendor/node_modules/yaml/`に同梱する。`yaml`の複製は1つになり、Node.jsで導入したときと同じ形になる。
+- 確認スクリプトでコードを動かすときは、すべて`--no-install`を付ける。
+- `scripts/check-morivyx-bun.sh`は、同梱フォルダだけを写した場所で読み、同梱した`yaml`の版と中身がロックファイルどおりに入れたものと一致することも確かめる。`scripts/check.sh`は、組み込み後の`tools/koukemo-vendor/node_modules/yaml`の有無も確かめる。
+
+「ライブラリの入口はBunで動き、CLIは版の検査で動かない」という結果と、同梱する方針は変わらない。

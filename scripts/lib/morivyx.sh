@@ -31,6 +31,8 @@ resolve_aidlc() {
 }
 
 bun_run() { BUN_BE_BUN=1 "$AIDLC_EXE" "$@"; }
+# コードを実行するときは自動インストールを止める（ネットワークからの取得で通ってしまわないように）
+bun_exec() { BUN_BE_BUN=1 "$AIDLC_EXE" --no-install "$@"; }
 
 # fetch_morivyx <dir>: 固定したコミットを取得し、ロックファイルどおりに依存を入れる
 fetch_morivyx() {
@@ -43,7 +45,7 @@ fetch_morivyx() {
 # build_bundle <morivyx-dir> <outfile>: 公開入口だけを再公開する入口を作り、1ファイルにまとめる
 build_bundle() {
   kernel="$1/packages/kernel"
-  printf '%s\n' "$MORIVYX_ENTRANCES" | bun_run -e '
+  printf '%s\n' "$MORIVYX_ENTRANCES" | bun_exec -e '
     const fs = require("fs");
     const kernel = process.argv[1];
     const exportsMap = JSON.parse(fs.readFileSync(`${kernel}/package.json`, "utf8")).exports;
@@ -57,7 +59,9 @@ build_bundle() {
     }
     fs.writeFileSync(`${kernel}/koukemo-entry.mjs`, out.join("\n") + "\n");
   ' "$kernel"
-  (cd "$kernel" && bun_run build koukemo-entry.mjs --target=bun --format=esm --outfile "$2" >/dev/null)
+  # yaml はまとめない。Morivyx の yaml-reader が実行時に createRequire で yaml の内部ファイルを
+  # 解決するため、yaml はパッケージのまま同梱する（vendor_yaml）
+  (cd "$kernel" && bun_run build koukemo-entry.mjs --target=bun --format=esm --external yaml --outfile "$2" >/dev/null)
 }
 
 # write_notices <morivyx-dir> <outdir>: まとめたファイルに含まれる権利表示を書き出す
@@ -73,7 +77,15 @@ write_notices() {
   [ -s "$2/LICENSE.unicode" ] || { echo "Unicode の利用条件を抜き出せませんでした" >&2; exit 1; }
 }
 
+# vendor_yaml <morivyx-dir> <outdir>: ロックファイルどおりに入れた yaml を <outdir>/node_modules/yaml へ写す
+vendor_yaml() {
+  from="$1/packages/kernel/node_modules/yaml"
+  mkdir -p "$2/node_modules/yaml"
+  cp "$from/package.json" "$from/LICENSE" "$2/node_modules/yaml/"
+  cp -R "$from/dist" "$2/node_modules/yaml/dist"
+}
+
 yaml_version() {
-  bun_run -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).version)' \
+  bun_exec -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).version)' \
     "$1/packages/kernel/node_modules/yaml/package.json"
 }

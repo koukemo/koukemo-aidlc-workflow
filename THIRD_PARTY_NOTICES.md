@@ -15,12 +15,13 @@ description: 組み合わせる上流プロジェクトと、その条件の扱�
 
 ## 同梱しているもの
 
-`plugins/koukemo/tools/koukemo-vendor/morivyx-kernel.js`は、固定した版のMorivyx kernelと、その依存の`yaml`・Unicodeの正規化データを、aidlc内蔵のBunで1ファイルにまとめたものです（[ADR-0004](docs/adr/0004-typescript-ledger-tool.md)）。まとめると元のコメントの権利表示が残らないため、同じフォルダに次を置きます。
+`plugins/koukemo/tools/koukemo-vendor/morivyx-kernel.js`は、固定した版のMorivyx kernel（Unicodeの正規化データを含む）を、aidlc内蔵のBunで1ファイルにまとめたものです。依存の`yaml`はまとめず、Morivyxのロックファイルどおりのパッケージを`node_modules/yaml/`に同梱します（kernelが実行時に`yaml`の内部ファイルを読むため）（[ADR-0004](docs/adr/0004-typescript-ledger-tool.md)）。まとめると元のコメントの権利表示が残らないため、同じフォルダに次を置きます。
 
 | ファイル | 内容 |
 | --- | --- |
 | `LICENSE.morivyx`・`NOTICE.morivyx` | MorivyxのApache License 2.0と権利表示 |
-| `LICENSE.yaml` | `yaml`のISCライセンス |
+| `LICENSE.yaml`・`node_modules/yaml/LICENSE` | `yaml`のISCライセンス |
+| `node_modules/yaml/` | `yaml`のパッケージ（`package.json`・`dist/`） |
 | `LICENSE.unicode` | Unicode License V3（kernelの`unicode-nfc.js`から抜き出したもの） |
 | `vendor.json` | 由来（リポジトリ、コミット、`yaml`の版、作成に使ったaidlcとBunの版、入口、SHA-256） |
 

@@ -4,5 +4,6 @@
   "yamlVersion": "2.9.1",
   "builtWith": "aidlc 2.12.0 (bun 1.4.4)",
   "entrances": [".", "./validator", "./canonical", "./changeset", "./changeset-apply", "./proposal-review", "./approval", "./approval-assessment", "./decision-creation", "./decision-revision", "./ledger-store", "./package-writer", "./trace-query", "./semantic-diff"],
-  "bundleSha256": "df73a609ef7be19ef6b7631cd0897c05c426b14940d6431b3c7b4ba68141193f"
+  "bundleSha256": "bf12df01a2dff7467196ef12ccb325d0de99e7d48b145d510e659c346e0f620a",
+  "external": { "yaml": "node_modules/yaml" }
 }

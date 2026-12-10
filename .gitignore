@@ -4,3 +4,7 @@ dist-release/
 .DS_Store
 *.log
 .local/
+
+# 同梱した Morivyx kernel が実行時に読む yaml（scripts/vendor-morivyx.sh が生成）
+!plugins/koukemo/tools/koukemo-vendor/node_modules/
+!plugins/koukemo/tools/koukemo-vendor/node_modules/yaml/dist/

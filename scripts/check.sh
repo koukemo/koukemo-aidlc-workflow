@@ -21,6 +21,7 @@ fi
 tools=$(dirname "$AIDLC_EXE")/runtime/claude/.claude/tools
 [ -f "$tools/aidlc-plugin-test.ts" ] || { echo "上流の道具が見つかりません: $tools" >&2; exit 2; }
 bun_run() { BUN_BE_BUN=1 "$AIDLC_EXE" "$@"; }
+bun_exec() { BUN_BE_BUN=1 "$AIDLC_EXE" --no-install "$@"; }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/koukemo-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
@@ -60,7 +61,7 @@ check_harness() {
     AIDLC_PROJECT_DIR="$dir/compose-project" AIDLC_HARNESS_DIR=".$harness" AIDLC_HARNESS_NAME="$harness" \
     BUN_BE_BUN=1 "$AIDLC_EXE" "$dir/build/hooks/compose.ts" </dev/null >/dev/null)
   grid="$dir/compose-project/.$harness/tools/data/scope-grid.json"
-  bun_run -e '
+  bun_exec -e '
     const [grid, expected, harness] = process.argv.slice(1);
     const stages = JSON.parse(require("fs").readFileSync(grid, "utf8"))["koukemo-personal"]?.stages;
     if (!stages) { console.error(`NG: scope-grid に koukemo-personal がありません（${harness}）`); process.exit(1); }
@@ -77,7 +78,8 @@ check_harness() {
 
   step "4b. 同梱した Morivyx kernel（$harness・組み込み後）"
   vendor="$dir/compose-project/.$harness/tools/koukemo-vendor"
-  bun_run -e '
+  # 自動インストールを止め、組み込み後の tools だけで読めることを確かめる
+  bun_exec -e '
     const fs = require("fs");
     const { createHash } = require("crypto");
     const [vendor, harness] = process.argv.slice(1);
@@ -88,6 +90,7 @@ check_harness() {
       if (!fs.existsSync(`${vendor}/${f}`)) { console.error(`NG: 権利表示 ${f} がありません（${harness}）`); process.exit(1); }
     }
     const kernel = await import(`${vendor}/morivyx-kernel.js`);
+    if (!fs.existsSync(`${vendor}/node_modules/yaml/package.json`)) { console.error(`NG: 同梱した yaml がありません（${harness}）`); process.exit(1); }
     const need = { packageReader: "readGraphPackage", validator: "validatePackage" };
     for (const [ns, fn] of Object.entries(need)) {
       if (typeof kernel[ns]?.[fn] !== "function") { console.error(`NG: ${ns}.${fn} を読めません（${harness}）`); process.exit(1); }
