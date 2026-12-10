@@ -39,14 +39,25 @@ type Element = Record<string, any>;
 type Actors = { human: string; agent: string };
 type AidlcContext = { intent?: string; stage: string; workUnit: string };
 
+type RequestElement =
+  | { key: string; type: string; attributes: Record<string, unknown>; lifecycle?: string; method?: string; aidlc?: AidlcContext }
+  | { relation: string; source: string; target: string; lifecycle?: string; method?: string; aidlc?: AidlcContext };
+
 export type ProposalRequest = {
   format: typeof PROPOSAL_REQUEST_FORMAT;
   aidlc: AidlcContext;
+  /**
+   * 先に書いた要求を取り込む（要求ファイルからの相対パス）。取り込んだ要素は、元の要求の aidlc の文脈を保ち、
+   * この要求からも key で参照できる。採択前の要素どうしをつなぐために使う（K1.1〜K1.3 をまとめて採択する）。
+   */
+  extends?: string[];
+  /**
+   * 完了の条件。type の要素（取り込んだものを含む）がすべて、relation の起点になっていることを求める。
+   * 例：{ "type": "core.goal", "relation": "has_criterion" } は「すべての Goal に判定基準がある」。
+   */
+  requires?: Array<{ type: string; relation: string }>;
   /** 要素は key で互いを参照できる。関係の source・target には key か既存の stable ID を書く。 */
-  elements: Array<
-    | { key: string; type: string; attributes: Record<string, unknown>; lifecycle?: string; method?: string }
-    | { relation: string; source: string; target: string; lifecycle?: string; method?: string }
-  >;
+  elements: RequestElement[];
 };
 
 const now = () => new Date().toISOString();
@@ -155,9 +166,62 @@ function validateRequest(request: ProposalRequest): void {
   if (!aidlc || typeof aidlc.stage !== "string" || !aidlc.stage || typeof aidlc.workUnit !== "string" || !aidlc.workUnit) {
     throw new LedgerError("REQUEST_INVALID", "aidlc.stage と aidlc.workUnit が必要です。");
   }
-  if (!Array.isArray(request.elements) || request.elements.length === 0) {
+  if (!Array.isArray(request.elements) || (request.elements.length === 0 && !request.extends?.length)) {
     throw new LedgerError("REQUEST_INVALID", "elements に1つ以上の要素が必要です。");
   }
+  if (request.extends !== undefined && (!Array.isArray(request.extends) || request.extends.some((p) => typeof p !== "string" || !p))) {
+    throw new LedgerError("REQUEST_INVALID", "extends は要求ファイルのパスの配列にします。");
+  }
+  if (request.requires !== undefined && (!Array.isArray(request.requires) ||
+    request.requires.some((r) => typeof r?.type !== "string" || typeof r?.relation !== "string"))) {
+    throw new LedgerError("REQUEST_INVALID", "requires は { type, relation } の配列にします。");
+  }
+}
+
+/** requires を確かめる。満たさない要素の key を挙げて REQUEST_INCOMPLETE にする。 */
+function checkRequires(request: ProposalRequest): void {
+  const missing: string[] = [];
+  for (const rule of request.requires ?? []) {
+    const predicate = rule.relation.replace(/^core\./, "");
+    const sources = new Set(request.elements.flatMap((item) =>
+      "relation" in item && item.relation.replace(/^core\./, "") === predicate ? [item.source] : []));
+    for (const item of request.elements) {
+      if ("key" in item && item.type === rule.type && !sources.has(item.key)) missing.push(`${item.key}（${rule.type} に ${predicate} がない）`);
+    }
+  }
+  if (missing.length) throw new LedgerError("REQUEST_INCOMPLETE", `完了の条件を満たしていません: ${missing.join("、")}`, missing);
+}
+
+/**
+ * extends をたどって要素を1つの並びにする。取り込んだ要素が先に来て、各要素は元の要求の aidlc の文脈を持つ。
+ * 同じ要求を2度取り込んだときは1度だけ数え、循環は誤りにする。
+ */
+export async function resolveRequest(request: ProposalRequest, baseDir?: string): Promise<ProposalRequest> {
+  const seen = new Set<string>();
+  const flatten = async (req: ProposalRequest, dir: string | undefined, chain: string[]): Promise<RequestElement[]> => {
+    validateRequest(req);
+    const out: RequestElement[] = [];
+    for (const ref of req.extends ?? []) {
+      if (dir === undefined) throw new LedgerError("REQUEST_INVALID", "extends を使う要求は、ファイルから読んでください。");
+      const path = resolve(dir, ref);
+      if (chain.includes(path)) throw new LedgerError("REQUEST_INVALID", `extends が循環しています: ${path}`);
+      if (seen.has(path)) continue;
+      seen.add(path);
+      let included: ProposalRequest;
+      try {
+        included = await readJson(path);
+      } catch (error: any) {
+        throw new LedgerError("REQUEST_INVALID", `extends の要求を読めません: ${path}（${error?.code ?? error?.message}）`);
+      }
+      out.push(...(await flatten(included, dirname(path), [...chain, path])));
+    }
+    out.push(...req.elements.map((item) => ({ ...item, aidlc: item.aidlc ?? req.aidlc })));
+    return out;
+  };
+  const elements = await flatten(request, baseDir === undefined ? undefined : resolve(baseDir), []);
+  const resolved = { format: request.format, aidlc: request.aidlc, requires: request.requires, elements };
+  checkRequires(resolved);
+  return resolved;
 }
 
 function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: Set<string>, recordedAt: string): Element[] {
@@ -173,13 +237,12 @@ function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: 
     if (!id) throw new LedgerError("REQUEST_INVALID", `参照先がありません: ${ref}`);
     return id;
   };
-  const extensions = { [AIDLC_EXTENSION]: { ...request.aidlc } };
   return request.elements.map((item) => {
     const common = {
       format: ELEMENT_FORMAT, typeVersion: TYPE_VERSION, reviewState: "proposed",
       lifecycle: item.lifecycle ?? "active",
       provenance: { method: item.method ?? "generated", actor: actors.agent, recordedAt },
-      extensions,
+      extensions: { [AIDLC_EXTENSION]: { ...(item.aidlc ?? request.aidlc) } },
     };
     if ("key" in item) {
       return withRevision({ ...common, kind: "entity", id: keys.get(item.key)!, type: item.type, attributes: item.attributes });
@@ -222,9 +285,9 @@ export async function propose(
   ledger: string,
   request: ProposalRequest,
   proposalsDir: string,
-  options: { recordedAt?: string } = {},
+  options: { recordedAt?: string; baseDir?: string } = {},
 ): Promise<{ path: string; proposal: any }> {
-  validateRequest(request);
+  request = await resolveRequest(request, options.baseDir);
   const manifest = await readManifest(ledger);
   const recordedAt = options.recordedAt ?? now();
   const base = await packageReader.readGraphPackage(ledger);
@@ -444,7 +507,9 @@ export async function main(argv: string[]): Promise<number> {
   } else if (command === "init" && positional.length === 0 && flags.get("human-name")) {
     result = await initLedger(ledger, { humanName: flags.get("human-name")!, agentName: flags.get("agent-name") });
   } else if (command === "propose" && positional.length === 1) {
-    const { path, proposal } = await propose(ledger, await readJson(positional[0]), flags.get("proposals") ?? defaults.proposals);
+    const { path, proposal } = await propose(ledger, await readJson(positional[0]), flags.get("proposals") ?? defaults.proposals, {
+      baseDir: dirname(positional[0]),
+    });
     result = { path, id: proposal.id, baseRevision: proposal.baseRevision, operations: proposal.changeSet.operations.length };
   } else if (command === "adopt" && positional.length === 1) {
     result = await adopt(ledger, positional[0], { approver: flags.get("approver") });

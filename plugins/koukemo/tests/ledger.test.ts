@@ -258,6 +258,49 @@ test("関係の述語は core. を付けても付けなくてもよい", async (
   expect(relation.attributes.predicate).toBe("interprets");
 });
 
+describe("extends", () => {
+  const criterionRequest = (extendsPaths: string[]): ProposalRequest => ({
+    format: PROPOSAL_REQUEST_FORMAT,
+    aidlc: { intent: "demo", stage: "scope-definition", workUnit: "K1.2" },
+    extends: extendsPaths,
+    elements: [
+      { key: "C1", type: "core.criterion", attributes: { evaluationRule: "r", method: "m", necessity: "required" } },
+      { relation: "has_criterion", source: "goal", target: "C1" },
+    ],
+  });
+
+  test("取り込んだ要求の key を参照でき、要素は元のステージの文脈を保つ", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    await Bun.write(join(work, "requests", "intent-capture.json"), JSON.stringify(request()));
+    const { proposal } = await propose(ledger, criterionRequest(["intent-capture.json"]), proposals, { baseDir: join(work, "requests") });
+    const stages = proposal.candidateElements.map((element: any) => element.extensions[AIDLC_EXTENSION].stage);
+    expect(stages).toEqual([...request().elements.map(() => request().aidlc.stage), "scope-definition", "scope-definition"]);
+    expect(proposal.aidlc.stage).toBe("scope-definition");
+  });
+
+  test("requires を満たさないと REQUEST_INCOMPLETE で、満たせば通る", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    const dir = join(work, "requests");
+    await Bun.write(join(dir, "intent-capture.json"), JSON.stringify(request()));
+    const rule = [{ type: "core.goal", relation: "has_criterion" }];
+    const without = { ...criterionRequest(["intent-capture.json"]), requires: rule };
+    without.elements = without.elements.slice(0, 1);
+    await expectLedgerError(propose(ledger, without, proposals, { baseDir: dir }), "REQUEST_INCOMPLETE");
+    const withIt = { ...criterionRequest(["intent-capture.json"]), requires: rule };
+    expect((await propose(ledger, withIt, proposals, { baseDir: dir })).proposal.candidateElements).toHaveLength(5);
+  });
+
+  test("循環・読めない要求・ファイルからでない要求は誤り", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    const dir = join(work, "requests");
+    await Bun.write(join(dir, "a.json"), JSON.stringify({ ...criterionRequest(["b.json"]) }));
+    await Bun.write(join(dir, "b.json"), JSON.stringify({ ...criterionRequest(["a.json"]) }));
+    await expectLedgerError(propose(ledger, criterionRequest(["a.json"]), proposals, { baseDir: dir }), "REQUEST_INVALID");
+    await expectLedgerError(propose(ledger, criterionRequest(["missing.json"]), proposals, { baseDir: dir }), "REQUEST_INVALID");
+    await expectLedgerError(propose(ledger, criterionRequest(["a.json"]), proposals), "REQUEST_INVALID");
+  });
+});
+
 describe("追記の本文にある提案の要求の例", () => {
   const contributions = join(import.meta.dir, "..", "contributions");
   const examples = [...new Bun.Glob("*/*.md").scanSync(contributions)].sort().flatMap((file) => {
@@ -272,10 +315,16 @@ describe("追記の本文にある提案の要求の例", () => {
     expect(examples.length).toBeGreaterThan(0);
   });
 
+  // 本文どおり koukemo/proposals/requests/<stage>.json に置くと、例どうしの extends も解決できる
   for (const [name, json] of examples) {
     test(`${name} は Core 0.2 の検証に通り、採択できる`, async () => {
       await initLedger(ledger, { humanName: "tester" });
-      const { path } = await propose(ledger, JSON.parse(json), proposals);
+      const requests = join(work, "requests");
+      for (const [, other] of examples) {
+        const parsed = JSON.parse(other);
+        await Bun.write(join(requests, `${parsed.aidlc.stage}.json`), other);
+      }
+      const { path } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
       await adopt(ledger, path);
       expect((await status(ledger)).valid).toBe(true);
     });

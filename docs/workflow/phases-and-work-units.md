@@ -29,6 +29,8 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 3 構築 | `functional-design` `code-generation` `build-and-test` `ci-pipeline` | K3.1 実行と成果物の記録 / K3.2 検証の記録 / K3.3 追跡の点検 / K3.4 公開前の点検 | Execution, Artifact, Verification |
 | 4 運用 | `observability-setup` `feedback-optimization` `incident-response` | K4.1 観測の記録 / K4.2 学びの振り返り | Observation, Learning（次のGoal・Decisionへの提案） |
 
+構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。
+
 フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
 
 ```text
@@ -94,9 +96,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 各Goalの達成を、何をどう観測して判定するかを決める |
 | 実現方法 | 追記：`scope-definition` |
-| 成果物 | `koukemo-success-criteria`（Goalごとの判定基準、観測の方法、観測の主体） |
-| 台帳への提案 | Criterion, Goalとの関係 |
-| 完了の条件 | すべてのGoalに一つ以上の判定基準がある |
+| 成果物 | `koukemo-success-criteria`（Goalごとの判定基準、観測の方法、観測の主体、必要度。観測可能にできなかった点） |
+| 台帳への提案 | Criterion, `has_criterion`（Goal→Criterion）。要求は`koukemo/proposals/requests/scope-definition.json`で、K1.1の要求を`extends`で取り込む |
+| 完了の条件 | すべてのGoalに一つ以上の判定基準がある。要求の`requires`で道具が確かめる（満たさなければ`REQUEST_INCOMPLETE`） |
+| 実装 | 手順5（完了の報告）の前に成果物と提案を作り、手順6（承認の依頼）の前にGoalごとの判定基準を示す。テンプレート`memory/templates/koukemo-success-criteria.md` |
+| 注意 | Core 0.2のCriterionに観測の主体の属性はないので、`method`の文に含める |
 
 ### K1.3 着手の判断
 
