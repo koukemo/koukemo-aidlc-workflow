@@ -113,6 +113,17 @@ scripts/check-morivyx-bun.sh    # 作り直したものと同梱物の一致、B
 - `scripts/check.sh`は、組み込み後の`.<harness>/tools/koukemo-vendor/`で検査値と権利表示を確かめ、Bunから読めることを確認します。
 - `scripts/check-morivyx-bun.sh`は、固定した版から作り直したファイル・同梱したファイル・`vendor.json`の記録の3つが一致すること、同梱フォルダだけを写した場所で自動インストールを止めたBunで読んだ結果がNode.jsでの結果と一致すること、同梱した`yaml`がロックファイルどおりであることを確かめます。Node.js 26.13.0以上とnpmが要ります。CIでは`morivyx-bun`ジョブで実行します。
 
+## 利用者と同じ経路での導入
+
+`scripts/build-dist.sh`は、`dist/claude`・`dist/codex`をbuildし、Claude Code用のローカルのマーケットプレイス`koukemo-local`（`dist/.claude-plugin/marketplace.json`）を書きます。`scripts/check-install.sh`は、使い捨ての`CLAUDE_CONFIG_DIR`で次を順に確かめます。手元の`~/.claude`は変えません。claude CLIが要るので、CIでは動かしません。
+
+1. `claude plugin validate`で、マーケットプレイスとプラグインを検証する。
+2. `claude plugin marketplace add`と`claude plugin install`で導入する。
+3. 導入一覧だけを根拠に、`aidlc engine plugin sync`で組み込む。
+4. `aidlc koukemo-ledger ensure`で台帳を作る。
+
+試行の手順は[試行の手順](workflow/trial.md)にあります。
+
 ## 台帳の道具
 
 `plugins/koukemo/tools/koukemo-ledger.ts`は、同梱したMorivyx kernelの公開入口だけを使って、台帳の初期化・提案・採択を行います（[ADR-0002](adr/0002-morivyx-proposals-only.md)・[ADR-0004](adr/0004-typescript-ledger-tool.md)）。

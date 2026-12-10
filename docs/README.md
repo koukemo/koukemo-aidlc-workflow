@@ -11,6 +11,7 @@ description: koukemo-aidlc-workflowの文書一覧。
 - [構想](concept.md)
 - [フェーズと作業単位](workflow/phases-and-work-units.md)
 - [Morivyxとの対応](workflow/morivyx-mapping.md)
+- [試行の手順](workflow/trial.md)（記録は[trials/](trials/TEMPLATE.md)）
 
 ## 進め方と規則
 
