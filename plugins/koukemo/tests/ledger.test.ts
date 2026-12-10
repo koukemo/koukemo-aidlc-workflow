@@ -6,7 +6,7 @@ import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, defaultPaths, ensureLedger, initLedger, propose, status,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, defaultPaths, ensureLedger, initLedger, list, propose, status,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
 
@@ -258,6 +258,19 @@ test("関係の述語は core. を付けても付けなくてもよい", async (
   expect(relation.attributes.predicate).toBe("interprets");
 });
 
+test("list は採択した要素を型で絞って返し、関係は含めない", async () => {
+  await initLedger(ledger, { humanName: "tester" });
+  expect((await list(ledger)).map((e: any) => e.type)).toEqual(["core.actor", "core.actor"]);
+  const { path } = await propose(ledger, request(), proposals);
+  expect(await list(ledger, { type: "core.goal" })).toEqual([]); // 提案だけでは台帳は変わらない
+  await adopt(ledger, path);
+  const goals = await list(ledger, { type: "core.goal" });
+  expect(goals).toHaveLength(1);
+  expect(goals[0]).toMatchObject({ reviewState: "approved", aidlc: { stage: request().aidlc.stage } });
+  expect(goals[0].id).toMatch(/^urn:uuid:/);
+  expect((await list(ledger)).some((e: any) => e.type.startsWith("core.interprets"))).toBe(false);
+});
+
 describe("extends", () => {
   const criterionRequest = (extendsPaths: string[]): ProposalRequest => ({
     format: PROPOSAL_REQUEST_FORMAT,
@@ -301,18 +314,19 @@ describe("extends", () => {
   });
 });
 
-describe("追記の本文にある提案の要求の例", () => {
-  const contributions = join(import.meta.dir, "..", "contributions");
-  const examples = [...new Bun.Glob("*/*.md").scanSync(contributions)].sort().flatMap((file) => {
-    const text = readFileSync(join(contributions, file), "utf-8");
+describe("追記とステージの本文にある提案の要求の例", () => {
+  const root = join(import.meta.dir, "..");
+  const examples = [...new Bun.Glob("{contributions,stages}/*/*.md").scanSync(root)].sort().flatMap((file) => {
+    const text = readFileSync(join(root, file), "utf-8");
     return [...text.matchAll(/```json\n([\s\S]*?)\n\s*```/g)]
       .map((match) => match[1].replace(/^ {3}/gm, ""))
       .filter((json) => json.includes(PROPOSAL_REQUEST_FORMAT))
       .map((json, index) => [`${file}#${index + 1}`, json] as const);
   });
 
-  test("例が1件以上ある", () => {
-    expect(examples.length).toBeGreaterThan(0);
+  test("例が追記とステージの両方にある", () => {
+    expect(examples.some(([name]) => name.startsWith("contributions/"))).toBe(true);
+    expect(examples.some(([name]) => name.startsWith("stages/"))).toBe(true);
   });
 
   // 本文どおり koukemo/proposals/requests/<stage>.json に置くと、例どうしの extends も解決できる

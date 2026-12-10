@@ -1,0 +1,4 @@
+# koukemo-personal の実行順で、左が右より先に来る組
+units-generation koukemo-decision-capture
+delivery-planning koukemo-decision-capture
+koukemo-decision-capture functional-design

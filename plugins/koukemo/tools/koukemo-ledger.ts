@@ -428,6 +428,18 @@ export async function status(ledger: string) {
   };
 }
 
+/** 台帳の要素の一覧。関係と承認は含めない。type で絞れる。 */
+export async function list(ledger: string, options: { type?: string } = {}) {
+  const contents = await packageReader.readGraphPackage(ledger);
+  return contents.elements
+    .filter((element: Element) => element.kind === "entity" && (!options.type || element.type === options.type))
+    .map((element: Element) => ({
+      id: element.id, type: element.type, reviewState: element.reviewState, lifecycle: element.lifecycle,
+      attributes: element.attributes, aidlc: element.extensions?.[AIDLC_EXTENSION] ?? null,
+    }))
+    .sort((a: { type: string; id: string }, b: { type: string; id: string }) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
+}
+
 /** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
 export function projectDir(): string {
   return resolve(process.env.AIDLC_PROJECT_DIR ?? process.cwd());
@@ -472,6 +484,7 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   propose <request.json> [--ledger <dir>] [--proposals <dir>]           提案を作る（台帳は変えない）
   adopt   <proposal.json> [--ledger <dir>] [--approver <actor-id>]      承認した提案を採択する
   status  [--ledger <dir>]                                              台帳の状態
+  list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
   paths                                                                 既定の場所
 既定の場所: <project>/koukemo/ledger と <project>/koukemo/proposals（<project> は AIDLC_PROJECT_DIR か現在のフォルダ）
 相対パスは <project> から解決する`;
@@ -515,6 +528,8 @@ export async function main(argv: string[]): Promise<number> {
     result = await adopt(ledger, positional[0], { approver: flags.get("approver") });
   } else if (command === "status" && positional.length === 0) {
     result = await status(ledger);
+  } else if (command === "list" && positional.length === 0) {
+    result = await list(ledger, { type: flags.get("type") });
   } else if (command === "paths" && positional.length === 0) {
     result = { ledger, proposals: flags.get("proposals") ?? defaults.proposals };
   } else {
