@@ -115,13 +115,15 @@ type Rule = { kind: string; pattern: RegExp; skip?: (text: string) => boolean };
 
 // 例示用のドメイン（RFC 2606・6761）と、個人に結び付かない送信専用の宛先は数えない
 const exampleDomain = /(^|\.)(example\.(com|org|net)|[a-z0-9-]+\.(example|test|invalid|localhost)|users\.noreply\.github\.com)$/i;
+// 「名前@版.拡張子」のようなファイル名（例：schema@0.2.yaml）はメールアドレスとして数えない
+const fileExtension = /\.(ya?ml|json[c5]?|md|mdx|txt|toml|lock|ts|tsx|js|mjs|cjs|py|sh|html?|css|svg|png|jpe?g|gif|zip|gz|tgz)$/i;
 const RULES: Rule[] = [
   {
     kind: "メールアドレス",
     pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
     skip: (text) => {
       const [local, domain] = text.split("@");
-      return exampleDomain.test(domain) || /^(no-?reply|git)$/i.test(local);
+      return exampleDomain.test(domain) || fileExtension.test(domain) || /^(no-?reply|git)$/i.test(local);
     },
   },
   { kind: "内部のホスト名", pattern: /\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:internal|corp|lan|intranet|home\.arpa)\b/gi },
@@ -150,7 +152,7 @@ export function mask(kind: string, text: string): string {
  * 公開前の点検（K3.4）。private や未定義なら点検しない（skipped）。
  * findings は「パス:行 種類: 伏せた文字列」。禁止語句は語句そのものを出さず、番号で示す。
  */
-export async function disclosureCheck(base: string) {
+export async function disclosureCheck(base: string, options: { include?: string[] } = {}) {
   const current = await readDisclosure(base);
   if (!current || current.visibility !== "public") {
     return { pass: true, skipped: true, visibility: current?.visibility ?? "undefined", findings: [], findings_count: 0, scanned_files: 0, allowed: 0 };
@@ -164,8 +166,11 @@ export async function disclosureCheck(base: string) {
   const findings: string[] = [];
   let scanned = 0;
   let allowedCount = 0;
-  for (const path of await publishedFiles(base)) {
-    const full = join(base, path);
+  // include：リポジトリの外のテキスト（履歴の差分など）も同じ規則で読む。パスはそのまま出す
+  // include で明示したものは大きさの上限をかけない（履歴の差分は大きくなる）
+  const included = new Set(options.include ?? []);
+  const targets = [...(await publishedFiles(base)).map((path) => [path, join(base, path)]), ...[...included].map((file) => [file, file])];
+  for (const [path, full] of targets) {
     let size: number;
     try {
       const info = statSync(full);
@@ -174,7 +179,7 @@ export async function disclosureCheck(base: string) {
     } catch {
       continue; // 削除済みで、まだ索引にあるもの
     }
-    if (size > MAX_FILE_BYTES) continue;
+    if (size > MAX_FILE_BYTES && !included.has(full)) continue;
     const bytes = readFileSync(full);
     if (bytes.subarray(0, 8000).includes(0)) continue; // バイナリ
     scanned += 1;
