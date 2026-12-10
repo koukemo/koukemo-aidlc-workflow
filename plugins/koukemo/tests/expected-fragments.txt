@@ -20,3 +20,4 @@ construction/code-generation	Adopt what was approved so far
 construction/build-and-test	aidlc koukemo-ledger propose koukemo/proposals/requests/build-and-test.json
 construction/build-and-test	  - koukemo-verification-record
 construction/build-and-test	Adopt what was approved so far
+construction/build-and-test	  - koukemo-trace

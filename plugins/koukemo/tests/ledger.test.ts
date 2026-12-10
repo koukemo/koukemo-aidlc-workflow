@@ -6,7 +6,7 @@ import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, executionRequest, initLedger, list, propose, status,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, executionRequest, initLedger, list, propose, status, traceReport,
   type GateEvent,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
@@ -541,6 +541,66 @@ test("採択済みの要素を <stage>[:<unit>]/<key> で参照でき、曖昧�
   await expectLedgerError(propose(ledger, verify, proposals), "REQUEST_INVALID");
   // 採択前の要素や、単位の違う参照には当たらない
   await expectLedgerError(propose(ledger, { ...verify, elements: [...verify.elements.slice(0, 3), { relation: "evaluates", source: "V1", target: `${stage}:u1/goal` }] }, proposals), "REQUEST_INVALID");
+});
+
+describe("追跡の点検（K3.3）", () => {
+  const ideation = (): ProposalRequest => ({
+    format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "approval-handoff", workUnit: "K1.3" },
+    elements: [
+      { key: "G1", type: "core.goal", attributes: { statement: "g1", beneficiaries: ["b"], scope: "c" } },
+      { key: "G2", type: "core.goal", attributes: { statement: "g2", beneficiaries: ["b"], scope: "c" } },
+      { key: "C1", type: "core.criterion", attributes: { evaluationRule: "r1", method: "m", necessity: "required" } },
+      { key: "C2", type: "core.criterion", attributes: { evaluationRule: "r2", method: "m", necessity: "required" } },
+      { relation: "has_criterion", source: "G1", target: "C1" },
+      { relation: "has_criterion", source: "G1", target: "C2" },
+    ],
+  });
+
+  test("採択済みと提案中を合わせて、たどれないものを挙げる", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    await adopt(ledger, (await propose(ledger, ideation(), proposals)).path);
+    const project = join(work, "project");
+    await Bun.write(join(project, "src", "u1.ts"), "export {};\n");
+    await Bun.write(join(project, "m.json"), JSON.stringify({ stage: "code-generation", unit: "u1", version: 1, writes: [{ path: "src/u1.ts" }] }));
+    const actors = JSON.parse(await readFile(join(ledger, "koukemo-ledger.json"), "utf8")).actors;
+    await adopt(ledger, (await propose(ledger, (await executionRequest(join(project, "m.json"), { base: project, agent: actors.agent })).request, proposals)).path);
+    await rm(proposals, { recursive: true, force: true }); // 採択済みの提案ファイルは adopt-approved なら移される
+
+    const before = await traceReport(ledger, proposals);
+    expect(before.pass).toBe(false);
+    expect(before.criteria_without_verification.map((e: any) => e.ref).sort()).toEqual(["approval-handoff/C1", "approval-handoff/C2"]);
+    expect(before.artifacts_without_verification.map((e: any) => e.ref)).toEqual(["code-generation:u1/A0"]);
+    expect(before.goals_without_criteria.map((e: any) => e.ref)).toEqual(["approval-handoff/G2"]);
+
+    // 検証の提案（未採択）を足すと、C1 と u1 の変更は「提案中なら満たす」に移る
+    await propose(ledger, {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "build-and-test", workUnit: "K3.2" },
+      elements: [
+        { key: "V1", type: "core.verification", attributes: { method: "m", result: "Met" } },
+        { relation: "against", source: "V1", target: "approval-handoff/C1" },
+        { relation: "evaluates", source: "V1", target: "code-generation:u1/A0" },
+      ],
+    }, proposals);
+    const after = await traceReport(ledger, proposals);
+    expect(after.criteria_without_verification.map((e: any) => e.ref)).toEqual(["approval-handoff/C2"]);
+    expect(after.artifacts_without_verification).toEqual([]);
+    expect(after.satisfied_only_by_proposals.map((e: any) => e.ref).sort()).toEqual(["approval-handoff/C1", "code-generation:u1/A0"]);
+    expect(after.findings_count).toBe(2);
+  });
+
+  test("センサーは台帳がなければ 127、あれば JSON を出す", async () => {
+    const project = join(work, "sensor-project");
+    const sensor = join(import.meta.dir, "..", "tools", "aidlc-sensor-koukemo-trace.ts");
+    const run = () => Bun.spawnSync([process.execPath, "--no-install", sensor, "--stage", "build-and-test", "--output-path", "x"], {
+      cwd: project, env: { ...process.env, BUN_BE_BUN: "1", AIDLC_PROJECT_DIR: project },
+    });
+    await Bun.write(join(project, "README.md"), "x");
+    expect(run().exitCode).toBe(127);
+    await initLedger(join(project, "koukemo", "ledger"), { humanName: "tester" });
+    const ran = run();
+    expect(ran.exitCode).toBe(0);
+    expect(JSON.parse(ran.stdout.toString())).toMatchObject({ pass: true, findings_count: 0 });
+  });
 });
 
 describe("extends", () => {

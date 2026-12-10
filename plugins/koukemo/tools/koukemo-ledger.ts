@@ -731,6 +731,62 @@ export async function executionRequest(
   };
 }
 
+/**
+ * 追跡の点検（K3.3）。台帳の採択済みの要素と、未採択の最新の提案（ステージと単位の組ごと）の要素を合わせて、
+ * たどれないものを挙げる。見つけたものが採択済みだけで満たせるか、提案中の要素が要るかを区別する。
+ * - 検証（Verification の against）のない判定基準
+ * - 検証（Verification の evaluates）されていない単位の変更（artifactKind: source-change）
+ * - 判定基準（has_criterion）のない Goal
+ */
+export async function traceReport(ledger: string, proposalsDir: string) {
+  const base = await packageReader.readGraphPackage(ledger);
+  const approved = base.elements.filter((e: Element) => e.reviewState === "approved");
+  const root = resolve(proposalsDir);
+  const latest = new Map<string, any>();
+  if (await exists(root)) {
+    for (const file of (await readdir(root)).filter((f) => f.endsWith(".json")).sort()) {
+      const proposal = await readJson(join(root, file));
+      if (proposal?.format !== PROPOSAL_FORMAT || proposal.adoptedWith) continue;
+      const key = `${proposal.aidlc?.stage}\u0000${proposal.aidlc?.unit ?? ""}`;
+      if (!latest.has(key) || Date.parse(proposal.proposedAt) > Date.parse(latest.get(key).proposedAt)) latest.set(key, proposal);
+    }
+  }
+  const proposed: Element[] = [...latest.values()].flatMap((p) => p.candidateElements ?? []);
+  const label = (e: Element) => {
+    const context = e.extensions?.[AIDLC_EXTENSION];
+    const ref = context?.key ? `${context.stage}${context.unit ? `:${context.unit}` : ""}/${context.key}` : e.id;
+    const text = (e.attributes as any)?.statement ?? (e.attributes as any)?.evaluationRule ?? (e.attributes as any)?.uri ?? "";
+    return { id: e.id, ref, text: String(text).slice(0, 120) };
+  };
+  // 関係の行き先・起点の集合。採択済みだけのものと、提案中を含むものを分ける
+  const ends = (elements: Element[], predicate: string, side: "source" | "target") =>
+    new Set(elements.filter((e) => e.kind === "relation" && (e.attributes as any)?.predicate === predicate).map((e) => (e.attributes as any)[side]));
+  const check = (entities: Element[], predicate: string, side: "source" | "target") => {
+    const byApproved = ends(approved, predicate, side);
+    const withProposed = ends([...approved, ...proposed], predicate, side);
+    return {
+      missing: entities.filter((e) => !withProposed.has(e.id)).map(label),
+      onlyProposed: entities.filter((e) => !byApproved.has(e.id) && withProposed.has(e.id)).map(label),
+    };
+  };
+  const entities = (type: string, filter: (e: Element) => boolean = () => true) =>
+    [...approved, ...proposed].filter((e) => e.kind === "entity" && e.type === type && filter(e));
+  const criteria = check(entities("core.criterion"), "against", "target");
+  const changes = check(entities("core.artifact", (e) => (e.attributes as any)?.artifactKind === "source-change"), "evaluates", "target");
+  const goals = check(entities("core.goal"), "has_criterion", "source");
+  const findings = [
+    ...criteria.missing.map((e) => `判定基準 ${e.ref} に検証がありません: ${e.text}`),
+    ...changes.missing.map((e) => `単位の変更 ${e.ref} を確かめた検証がありません: ${e.text}`),
+    ...goals.missing.map((e) => `Goal ${e.ref} に判定基準がありません: ${e.text}`),
+  ];
+  return {
+    pass: findings.length === 0, findings, findings_count: findings.length,
+    criteria_without_verification: criteria.missing, artifacts_without_verification: changes.missing, goals_without_criteria: goals.missing,
+    satisfied_only_by_proposals: [...criteria.onlyProposed, ...changes.onlyProposed, ...goals.onlyProposed],
+    counted: { approved: approved.length, proposed: proposed.length, proposals: latest.size },
+  };
+}
+
 /** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
 export function projectDir(): string {
   return resolve(process.env.AIDLC_PROJECT_DIR ?? process.cwd());
@@ -776,6 +832,7 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   adopt   <proposal.json> [--ledger <dir>] [--approver <actor-id>]      承認した提案を採択する
   status  [--ledger <dir>]                                              台帳の状態
   list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
+  trace   [--ledger <dir>] [--proposals <dir>]                          追跡の点検（検証のない判定基準など）
   adopt-approved [--ledger <dir>] [--proposals <dir>]                   承認されたステージの提案だけを採択する
   record-execution --manifest <source-manifest.json> [--outcome <o>] [--inputs <a,b>] [--intent <name>] [--max-files <n>]
           code-generation の単位の実行と成果物を提案する（要求は proposals/requests/code-generation-<unit>.json）
@@ -840,6 +897,8 @@ export async function main(argv: string[]): Promise<number> {
     };
   } else if (command === "adopt-approved" && positional.length === 0) {
     result = await adoptApproved(ledger, flags.get("proposals") ?? defaults.proposals, readGateEvents());
+  } else if (command === "trace" && positional.length === 0) {
+    result = await traceReport(ledger, flags.get("proposals") ?? defaults.proposals);
   } else if (command === "list" && positional.length === 0) {
     result = await list(ledger, { type: flags.get("type") });
   } else if (command === "paths" && positional.length === 0) {
