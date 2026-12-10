@@ -68,14 +68,10 @@ gh release download v2.12.0 -R awslabs/aidlc-workflows -p install.sh -p checksum
 grep ' install.sh$' checksums.txt | sha256sum -c -
 sh ./install.sh --version 2.12.0 --yes
 
-# 2. Build the plugin and a local Claude Code marketplace
-git clone https://github.com/koukemo/koukemo-aidlc-workflow.git
-cd koukemo-aidlc-workflow && scripts/build-dist.sh
-
-# 3. Install it into your project
-claude plugin marketplace add "$PWD/dist"
+# 2. Add this repository as a Claude Code marketplace and install the plugin into your project
+claude plugin marketplace add koukemo/koukemo-aidlc-workflow
 cd <your-project>
-claude plugin install koukemo@koukemo-local --scope project
+claude plugin install koukemo@koukemo-aidlc-workflow --scope project
 aidlc config
 ```
 

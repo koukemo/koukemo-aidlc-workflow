@@ -1,0 +1,12 @@
+koukemo-aidlc-workflow
+Copyright 2026 koukemo
+
+Original source code and documentation in this repository are licensed under
+the Apache License, Version 2.0.
+
+This project is an unofficial, independent plugin for AI-DLC Workflows
+(https://github.com/awslabs/aidlc-workflows). It is not affiliated with,
+endorsed by, or sponsored by Amazon Web Services, Inc. or its affiliates.
+"AWS" and "AI-DLC" are used only to describe compatibility.
+
+Third-party materials retain their own license terms. See THIRD_PARTY_NOTICES.md.

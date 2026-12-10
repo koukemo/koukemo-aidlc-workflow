@@ -1,0 +1,26 @@
+{
+  "name": "koukemo",
+  "version": "0.1.0",
+  "description": "Records goals, decisions, verifications, observations and learnings from AI-DLC workflows into a Morivyx ledger. Unofficial; not affiliated with AWS.",
+  "author": {
+    "name": "koukemo"
+  },
+  "dependencies": [
+    "core@>=2.12.0"
+  ],
+  "aidlc": {
+    "contributes": {
+      "overlays": "contributions/",
+      "scopes": "scopes/",
+      "tools": "tools/",
+      "memory": "memory/",
+      "sensors": "sensors/"
+    },
+    "commands": {
+      "koukemo-ledger": {
+        "script": "tools/koukemo-ledger.ts",
+        "description": "Prepare, propose to, adopt into and inspect this project's Morivyx ledger"
+      }
+    }
+  }
+}

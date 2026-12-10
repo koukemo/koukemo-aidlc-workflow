@@ -1,0 +1,27 @@
+{
+  "name": "koukemo-aidlc-workflow",
+  "owner": {
+    "name": "koukemo",
+    "url": "https://github.com/koukemo"
+  },
+  "metadata": {
+    "description": "An unofficial AI-DLC Workflows plugin that records goals, decisions, verifications, observations and learnings into a Morivyx ledger. Not affiliated with AWS."
+  },
+  "plugins": [
+    {
+      "name": "koukemo",
+      "source": "./marketplace/koukemo",
+      "version": "0.1.0",
+      "description": "Records goals, decisions, verifications, observations and learnings from AI-DLC workflows into a Morivyx ledger. Proposals only; a person's approval at the AI-DLC gate adopts them. Unofficial; not affiliated with AWS.",
+      "author": {
+        "name": "koukemo",
+        "url": "https://github.com/koukemo"
+      },
+      "homepage": "https://github.com/koukemo/koukemo-aidlc-workflow",
+      "repository": "https://github.com/koukemo/koukemo-aidlc-workflow",
+      "license": "Apache-2.0",
+      "keywords": ["ai-dlc", "aidlc", "morivyx", "decision-record", "traceability"],
+      "category": "development"
+    }
+  ]
+}

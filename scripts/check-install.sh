@@ -4,6 +4,7 @@
 #   2. 使い捨ての CLAUDE_CONFIG_DIR で claude plugin marketplace add / install
 #   3. 新しいプロジェクトで aidlc engine plugin sync（Claude Code の導入一覧だけを根拠にする）
 #   4. 組み込み後の state-init の追記と aidlc koukemo-ledger ensure
+#   5. リポジトリ直下のマーケットプレイス（marketplace/koukemo、ADR-0007）からも、別の使い捨ての設定で 2〜4 を行う
 # 手元の ~/.claude は変えない。
 set -eu
 
@@ -37,3 +38,19 @@ grep -q 'aidlc koukemo-ledger ensure' "$project/.claude/aidlc-common/stages/init
 echo "OK: Claude Code の導入一覧から plugin sync で組み込めます"
 (cd "$project" && "$AIDLC_EXE" koukemo-ledger ensure) | grep -q '"valid": true' || { echo "NG: 導入した道具で台帳を作れません" >&2; exit 1; }
 echo "OK: 導入したプラグインのコマンドで台帳を作成・検証できます"
+
+# リポジトリ直下のマーケットプレイスから導入する（公開後の利用者と同じ経路。ここでは手元のフォルダを登録する）
+CLAUDE_CONFIG_DIR="$work/claude-config-repo"
+export CLAUDE_CONFIG_DIR
+mkdir -p "$CLAUDE_CONFIG_DIR"
+claude plugin validate "$repo" >/dev/null || { echo "NG: リポジトリのマーケットプレイスが検証に通りません" >&2; exit 1; }
+claude plugin marketplace add "$repo" >/dev/null
+claude plugin install koukemo@koukemo-aidlc-workflow >/dev/null
+project="$work/project-repo"
+mkdir -p "$project"
+git -C "$project" init -q
+"$AIDLC_EXE" config --project-dir "$project" --harness claude --yes >/dev/null
+(cd "$project" && env -u CLAUDE_PLUGIN_ROOT AIDLC_HARNESS_DIR=.claude AIDLC_HARNESS_NAME=claude "$AIDLC_EXE" engine plugin sync >/dev/null)
+(cd "$project" && "$AIDLC_EXE" engine plugin list) | grep -q '^koukemo .* current$' || { echo "NG: リポジトリのマーケットプレイスから組み込めません" >&2; exit 1; }
+(cd "$project" && "$AIDLC_EXE" koukemo-ledger ensure) | grep -q '"valid": true' || { echo "NG: リポジトリのマーケットプレイスから導入した道具で台帳を作れません" >&2; exit 1; }
+echo "OK: リポジトリのマーケットプレイス（koukemo@koukemo-aidlc-workflow）から導入し、台帳を作成・検証できます"
