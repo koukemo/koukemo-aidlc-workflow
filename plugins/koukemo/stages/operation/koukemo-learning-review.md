@@ -63,6 +63,9 @@ Run `{{INVOKE}} koukemo-ledger adopt-approved` first. It adopts into the ledger
 only the proposals whose stage the person approved at its gate, such as the
 observations from feedback-optimization; report in one line what it adopted,
 and name any proposal under `failed`.
+For each stage under `needs_reapproval`, tell the person that its revised
+work is not in the ledger: it was approved without a proposal made after the
+change request, so it needs a new proposal and another approval.
 
 Read, when they exist, `koukemo-verification-record.md` from build-and-test,
 `koukemo-observation-record.md` and `feedback-loop.md` from
@@ -155,6 +158,11 @@ intent's ideation proposal once its approval handoff is approved. On
 the ledger is missing, say so in one line and continue: the review is still
 this stage's output. When the person chose to keep nothing, write the review
 with `None.` and skip the proposal.
+
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
 
 ### Step 5: Completion Handoff
 

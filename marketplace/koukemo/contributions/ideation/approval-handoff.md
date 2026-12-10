@@ -114,6 +114,11 @@ person changes it.
    again. If an earlier request or the ledger is missing, say so in one line
    and continue: the decision document is still this stage's output.
 
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
+
 ## fragment: before-step:6
 
 ### Step (koukemo): Present the go decision (K1.3)

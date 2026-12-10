@@ -23,6 +23,9 @@ Run `{{INVOKE}} koukemo-ledger adopt-approved`. It adopts into the ledger only
 the proposals whose stage the person approved at its gate, as the AI-DLC audit
 trail records it, so the Goals approved at approval-handoff become referable
 here. Report in one line what it adopted and name any proposal under `failed`.
+For each stage under `needs_reapproval`, tell the person that its revised
+work is not in the ledger: it was approved without a proposal made after the
+change request, so it needs a new proposal and another approval.
 If the ledger is missing, say so in one line and continue.
 
 ## fragment: before-step:11
@@ -67,6 +70,11 @@ If the ledger is missing, say so in one line and continue.
    `PROPOSAL_INVALID`, fix the request and run it again. If the ledger is
    missing, say so in one line and continue: the links document is still this
    stage's output.
+
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
 
 ## fragment: before-step:12
 

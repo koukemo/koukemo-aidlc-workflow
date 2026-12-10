@@ -67,7 +67,10 @@ contract design, the bolt plan from delivery planning, and
 Run `{{INVOKE}} koukemo-ledger adopt-approved` first. It adopts into the ledger
 only the proposals whose stage the person approved at its gate, as the AI-DLC
 audit trail records it, and leaves the rest alone; report in one line what it
-adopted, and name any proposal under `failed`. Then run
+adopted, and name any proposal under `failed`.
+For each stage under `needs_reapproval`, tell the person that its revised
+work is not in the ledger: it was approved without a proposal made after the
+change request, so it needs a new proposal and another approval. Then run
 `{{INVOKE}} koukemo-ledger list --type core.goal` to get the approved Goals and
 their stable IDs; an empty list means the ideation proposal has not been
 approved yet.
@@ -141,6 +144,11 @@ It does not change the ledger. On `REQUEST_INCOMPLETE` or `PROPOSAL_INVALID`,
 fix the request and run it again. If the ledger is missing, say so in one line
 and continue: the decision log is still this stage's output. When the person
 chose to record nothing, write the log with `None.` and skip the proposal.
+
+When this stage is redone after Request Changes, run this proposal again on
+the revised work before presenting the gate. The proposal made before the
+change request is rejected with it, and one made after the approval is not
+adopted until a later approval.
 
 ### Step 5: Completion Handoff
 
