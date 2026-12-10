@@ -2,7 +2,8 @@
 # プラグイン koukemo を上流 aidlc の道具で検査する。
 #   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
-#   4. build 出力の組み込みとスコープ所属の照合  5. doctor
+#   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
+#   4c. plugin sync での導入と台帳のコマンド  5. doctor
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
 #           AIDLC_EXE  aidlc の実行ファイル本体（既定: ~/.local/share/aidlc/active-executable の指す先）
@@ -101,13 +102,28 @@ check_harness() {
     console.log(`OK: 同梱した kernel を組み込み後の tools から読めます（${harness}、${Object.keys(kernel).length} 入口、${sha.slice(0, 12)}）`);
   ' "$vendor" "$harness"
 
-  step "4c. 組み込み後の台帳の道具（$harness）"
-  ledger_tool="$dir/compose-project/.$harness/tools/koukemo-ledger.ts"
-  ledger_dir="$dir/compose-project/koukemo-ledger"
-  bun_exec "$ledger_tool" init "$ledger_dir" --human-name "check" >/dev/null
-  shown=$(bun_exec "$ledger_tool" status "$ledger_dir")
-  printf '%s\n' "$shown" | grep -q '"valid": true' || { echo "NG: 組み込み後の道具で作った台帳が検証に通りません（$harness）" >&2; printf '%s\n' "$shown" >&2; exit 1; }
-  echo "OK: 組み込み後の tools/koukemo-ledger.ts で台帳を作成・検証できます（$harness）"
+  step "4c. plugin sync で導入したプロジェクトの state-init と台帳のコマンド（$harness）"
+  # 利用者の導入（plugin sync）と同じ経路で、build 出力をプラグインとして組み込む。
+  # 手元の Claude・Codex の設定は読まないよう、存在しない一覧を指す
+  sync_dir="$dir/sync-project"
+  new_project "$sync_dir" "$harness"
+  in_sync() {
+    (cd "$sync_dir" &&
+      AIDLC_CLAUDE_PLUGIN_REGISTRY="$work/no-registry.json" AIDLC_CODEX_CONFIG="$work/no-config.toml" \
+      AIDLC_PLUGIN_ROOT="$dir/build" "$AIDLC_EXE" "$@")
+  }
+  in_sync engine plugin sync >/dev/null
+  stage="$sync_dir/.$harness/aidlc-common/stages/initialization/state-init.md"
+  grep -q 'aidlc koukemo-ledger ensure' "$stage" || { echo "NG: state-init に台帳の準備の追記がありません（$harness）" >&2; exit 1; }
+  grep -q '^  - koukemo-ledger-manifest$' "$stage" || { echo "NG: state-init の produces に koukemo-ledger-manifest がありません（$harness）" >&2; exit 1; }
+  echo "OK: state-init に K0.1 の追記があります（$harness）"
+  first=$(in_sync koukemo-ledger ensure)
+  printf '%s\n' "$first" | grep -q '"created": true' || { echo "NG: aidlc koukemo-ledger ensure が台帳を作りません（$harness）" >&2; printf '%s\n' "$first" >&2; exit 1; }
+  [ -f "$sync_dir/koukemo/ledger/koukemo-ledger.json" ] || { echo "NG: 既定の場所に台帳がありません（$harness）" >&2; exit 1; }
+  second=$(in_sync koukemo-ledger ensure)
+  printf '%s\n' "$second" | grep -q '"created": false' || { echo "NG: 2回目の ensure が台帳を再利用しません（$harness）" >&2; printf '%s\n' "$second" >&2; exit 1; }
+  printf '%s\n' "$second" | grep -q '"valid": true' || { echo "NG: 台帳が検証に通りません（$harness）" >&2; printf '%s\n' "$second" >&2; exit 1; }
+  echo "OK: aidlc koukemo-ledger ensure で台帳を既定の場所に作成・再利用・検証できます（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

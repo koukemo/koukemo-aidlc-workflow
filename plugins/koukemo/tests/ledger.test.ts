@@ -5,7 +5,7 @@ import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, initLedger, propose, status,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, defaultPaths, ensureLedger, initLedger, propose, status,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
 
@@ -195,21 +195,55 @@ describe("adopt", () => {
   });
 });
 
-test("CLI からも同じ操作ができる", async () => {
+describe("ensure", () => {
+  test("なければ作り、あれば作り直さずに検証だけする", async () => {
+    const first = await ensureLedger(ledger);
+    expect(first.created).toBe(true);
+    expect(first.status.valid).toBe(true);
+    expect(first.morivyx.schema).toBe("morivyx.core@0.2");
+    expect(first.morivyx.commit).toMatch(/^[0-9a-f]{40}$/);
+    const before = await snapshot(ledger);
+    const second = await ensureLedger(ledger);
+    expect(second.created).toBe(false);
+    expect(second.actors).toEqual(first.actors);
+    expect(await snapshot(ledger)).toEqual(before);
+  });
+
+  test("台帳ではないものがある場所には作らない", async () => {
+    await Bun.write(join(ledger, "something.txt"), "x");
+    await expectLedgerError(ensureLedger(ledger), "LEDGER_LOCATION_IN_USE");
+  });
+
+  test("既定の場所はプロジェクト直下の koukemo/", () => {
+    expect(defaultPaths("/p")).toEqual({ ledger: "/p/koukemo/ledger", proposals: "/p/koukemo/proposals" });
+  });
+});
+
+test("CLI からも同じ操作ができ、既定の場所は AIDLC_PROJECT_DIR に従う", async () => {
   const exe = process.execPath;
   const tool = join(import.meta.dir, "..", "tools", "koukemo-ledger.ts");
-  const run = (...args: string[]) => Bun.spawnSync([exe, tool, ...args], { env: { ...process.env, BUN_BE_BUN: "1" } });
-  expect(run("init", ledger, "--human-name", "owner").exitCode).toBe(0);
+  const env = { ...process.env, BUN_BE_BUN: "1", AIDLC_PROJECT_DIR: work };
+  const run = (...args: string[]) => Bun.spawnSync([exe, "--no-install", tool, ...args], { env });
+  const defaults = defaultPaths(work);
+  const ensured = JSON.parse(run("ensure").stdout.toString());
+  expect(ensured).toMatchObject({ created: true, ledger: defaults.ledger, proposals: defaults.proposals });
+  expect(JSON.parse(run("ensure").stdout.toString()).created).toBe(false);
   const requestPath = join(work, "request.json");
   await Bun.write(requestPath, JSON.stringify(request()));
-  const proposed = run("propose", ledger, requestPath, "--proposals", proposals);
+  const proposed = run("propose", requestPath);
   expect(proposed.exitCode).toBe(0);
   const proposalPath = JSON.parse(proposed.stdout.toString()).path;
-  expect(run("adopt", ledger, proposalPath).exitCode).toBe(0);
-  const shown = JSON.parse(run("status", ledger).stdout.toString());
+  expect(proposalPath.startsWith(defaults.proposals)).toBe(true);
+  expect(run("adopt", proposalPath).exitCode).toBe(0);
+  const shown = JSON.parse(run("status").stdout.toString());
   expect(shown.valid).toBe(true);
   expect(shown.approvals).toBe(3);
+  expect(JSON.parse(run("status", "--ledger", defaults.ledger).stdout.toString()).revision).toBe(shown.revision);
   expect(run("unknown").exitCode).toBe(2);
+  expect(run("status", "--ledger").exitCode).toBe(2);
+  const failed = run("adopt", proposalPath);
+  expect(failed.exitCode).toBe(1);
+  expect(JSON.parse(failed.stderr.toString()).error).toBe("PROPOSAL_STALE");
 });
 
 // 試験用に台帳を複製する補助（未使用の警告を避けるため export）

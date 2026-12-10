@@ -6,7 +6,7 @@
 //            Approval を記録した新しい版を一時領域に作り、検証してから台帳を置き換える。
 //
 // 使うのは同梱した Morivyx kernel の公開入口だけ（ADR-0002・ADR-0004）。
-// CLI: bun koukemo-ledger.ts <init|propose|adopt|status> ...（aidlc では BUN_BE_BUN=1 aidlc ...）
+// CLI: aidlc koukemo-ledger <ensure|init|propose|adopt|status|paths> ...（プラグインのコマンドとして登録）
 
 import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -363,29 +363,86 @@ export async function status(ledger: string) {
   };
 }
 
-async function main(argv: string[]): Promise<number> {
-  const [command, ...args] = argv;
-  const flag = (name: string) => {
-    const index = args.indexOf(`--${name}`);
-    return index >= 0 ? args[index + 1] : undefined;
+/** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
+export function defaultPaths(projectDir = process.env.AIDLC_PROJECT_DIR ?? process.cwd()) {
+  const root = resolve(projectDir, "koukemo");
+  return { ledger: join(root, "ledger"), proposals: join(root, "proposals") };
+}
+
+/** 台帳がなければ作り、あれば検証する（K0.1）。 */
+export async function ensureLedger(
+  ledger: string,
+  options: { humanName?: string; agentName?: string } = {},
+) {
+  const root = resolve(ledger);
+  let created = false;
+  if (!(await exists(join(root, LEDGER_MANIFEST)))) {
+    if (await exists(root)) {
+      throw new LedgerError("LEDGER_LOCATION_IN_USE", `台帳ではないものが既にあります: ${root}`);
+    }
+    await initLedger(root, { humanName: options.humanName ?? "project owner", agentName: options.agentName });
+    created = true;
+  }
+  const manifest = await readManifest(root);
+  const current = await status(root);
+  if (!current.valid) {
+    throw new LedgerError("LEDGER_INVALID", `台帳が Morivyx の検証に通りません: ${root}`, current);
+  }
+  const vendor = JSON.parse(await readFile(new URL("./koukemo-vendor/vendor.json", import.meta.url), "utf-8"));
+  return {
+    created, ledger: root,
+    morivyx: { commit: vendor.morivyxCommit as string, schema: `${CORE_SCHEMA.schemaId}@${CORE_SCHEMA.version}`, schemaDigest: CORE_SCHEMA.digest },
+    actors: manifest.actors, status: current,
   };
-  const usage =
-    "usage: koukemo-ledger.ts init <ledger> --human-name <name> [--agent-name <name>]\n" +
-    "       koukemo-ledger.ts propose <ledger> <request.json> --proposals <dir>\n" +
-    "       koukemo-ledger.ts adopt <ledger> <proposal.json> [--approver <actor-id>]\n" +
-    "       koukemo-ledger.ts status <ledger>";
+}
+
+const USAGE = `usage: aidlc koukemo-ledger <command> [options]
+  ensure  [--ledger <dir>] [--proposals <dir>] [--human-name <name>] [--agent-name <name>]
+          台帳がなければ作り、あれば検証する
+  init    [--ledger <dir>] --human-name <name> [--agent-name <name>]    空の台帳を作る
+  propose <request.json> [--ledger <dir>] [--proposals <dir>]           提案を作る（台帳は変えない）
+  adopt   <proposal.json> [--ledger <dir>] [--approver <actor-id>]      承認した提案を採択する
+  status  [--ledger <dir>]                                              台帳の状態
+  paths                                                                 既定の場所
+既定の場所: <project>/koukemo/ledger と <project>/koukemo/proposals（<project> は AIDLC_PROJECT_DIR か現在のフォルダ）`;
+
+export async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  const flags = new Map<string, string>();
+  const positional: string[] = [];
+  for (let index = 0; index < rest.length; index++) {
+    const arg = rest[index];
+    if (arg.startsWith("--")) {
+      const value = rest[index + 1];
+      if (value === undefined || value.startsWith("--")) {
+        console.error(`${arg} に値が必要です\n${USAGE}`);
+        return 2;
+      }
+      flags.set(arg.slice(2), value);
+      index++;
+    } else {
+      positional.push(arg);
+    }
+  }
+  const defaults = defaultPaths();
+  const ledger = flags.get("ledger") ?? defaults.ledger;
   let result: unknown;
-  if (command === "init" && args[0] && flag("human-name")) {
-    result = await initLedger(args[0], { humanName: flag("human-name")!, agentName: flag("agent-name") });
-  } else if (command === "propose" && args[0] && args[1] && flag("proposals")) {
-    const { path, proposal } = await propose(args[0], await readJson(args[1]), flag("proposals")!);
+  if (command === "ensure" && positional.length === 0) {
+    const ensured = await ensureLedger(ledger, { humanName: flags.get("human-name"), agentName: flags.get("agent-name") });
+    result = { ...ensured, proposals: resolve(flags.get("proposals") ?? defaults.proposals) };
+  } else if (command === "init" && positional.length === 0 && flags.get("human-name")) {
+    result = await initLedger(ledger, { humanName: flags.get("human-name")!, agentName: flags.get("agent-name") });
+  } else if (command === "propose" && positional.length === 1) {
+    const { path, proposal } = await propose(ledger, await readJson(positional[0]), flags.get("proposals") ?? defaults.proposals);
     result = { path, id: proposal.id, baseRevision: proposal.baseRevision, operations: proposal.changeSet.operations.length };
-  } else if (command === "adopt" && args[0] && args[1]) {
-    result = await adopt(args[0], args[1], { approver: flag("approver") });
-  } else if (command === "status" && args[0]) {
-    result = await status(args[0]);
+  } else if (command === "adopt" && positional.length === 1) {
+    result = await adopt(ledger, positional[0], { approver: flags.get("approver") });
+  } else if (command === "status" && positional.length === 0) {
+    result = await status(ledger);
+  } else if (command === "paths" && positional.length === 0) {
+    result = { ledger, proposals: flags.get("proposals") ?? defaults.proposals };
   } else {
-    console.error(usage);
+    console.error(USAGE);
     return 2;
   }
   console.log(JSON.stringify(result, null, 2));

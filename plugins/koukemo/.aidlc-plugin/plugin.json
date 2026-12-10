@@ -12,7 +12,14 @@
     "contributes": {
       "overlays": "contributions/",
       "scopes": "scopes/",
-      "tools": "tools/"
+      "tools": "tools/",
+      "memory": "memory/"
+    },
+    "commands": {
+      "koukemo-ledger": {
+        "script": "tools/koukemo-ledger.ts",
+        "description": "Prepare, propose to, adopt into and inspect this project's Morivyx ledger"
+      }
     }
   }
 }

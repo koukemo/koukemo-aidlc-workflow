@@ -117,22 +117,32 @@ scripts/check-morivyx-bun.sh    # 作り直したものと同梱物の一致、B
 
 `plugins/koukemo/tools/koukemo-ledger.ts`は、同梱したMorivyx kernelの公開入口だけを使って、台帳の初期化・提案・採択を行います（[ADR-0002](adr/0002-morivyx-proposals-only.md)・[ADR-0004](adr/0004-typescript-ledger-tool.md)）。
 
-```sh
-tool=plugins/koukemo/tools/koukemo-ledger.ts
-run() { BUN_BE_BUN=1 "$(cat ~/.local/share/aidlc/active-executable)" --no-install "$@"; }
+プラグインのコマンド`koukemo-ledger`として登録しているので、導入したプロジェクトでは`aidlc koukemo-ledger`で呼べます。ステージの本文からは`{{INVOKE}} koukemo-ledger`で呼びます。
 
-run $tool init <台帳> --human-name <名前>            # 空のCore 0.2台帳と、人・AIのActor
-run $tool propose <台帳> <要求.json> --proposals <dir> # 提案ファイルを書く。台帳は変えない
-run $tool adopt <台帳> <提案.json>                    # 承認した提案を採択する
-run $tool status <台帳>
+```sh
+aidlc koukemo-ledger ensure                     # 台帳がなければ作り、あれば検証する（K0.1）
+aidlc koukemo-ledger propose <要求.json>        # 提案ファイルを書く。台帳は変えない
+aidlc koukemo-ledger adopt <提案.json>          # 承認した提案を採択する
+aidlc koukemo-ledger status
+aidlc koukemo-ledger paths                      # 既定の場所
+```
+
+既定の場所は、プロジェクト直下の`koukemo/ledger`（台帳）と`koukemo/proposals`（提案）です。プロジェクトは`aidlc`が渡す`AIDLC_PROJECT_DIR`で決まり、ない場合は現在のフォルダです。`--ledger <dir>`・`--proposals <dir>`で変えられます。
+
+このリポジトリで直接動かすときは、`aidlc`の中のBunで実行します。
+
+```sh
+run() { BUN_BE_BUN=1 "$(cat ~/.local/share/aidlc/active-executable)" --no-install "$@"; }
+run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name <名前>
 ```
 
 | 操作 | すること | 台帳 |
 | --- | --- | --- |
+| `ensure` | 台帳がなければ`init`と同じく作り、あれば作り直さずにMorivyxで検証する。台帳でないものが既にある場所には作らない（`LEDGER_LOCATION_IN_USE`）。台帳の場所・Morivyxのコミット・Schemaの版・Actorを出力する | なければ作る |
 | `init` | Core 0.2のSchemaを固定した空の台帳と、人・AIの`core.actor`を作る。`koukemo-ledger.json`にActorのIDを残す | 新しく作る（既存の場所には作らない） |
 | `propose` | 要求（`koukemo.ledger-proposal-request/0.1`）の要素と関係から、`proposed`の候補要素とChangeSetを作り、Morivyxの`prepareProposalReview`で検証・意味差分を出す。AI-DLCのintent・ステージ・作業単位は要素の拡張`koukemo.dev/aidlc`に残す | 変えない |
 | `adopt` | 提案が検証後に変更されていないか、台帳が提案時から進んでいないかを確かめる。要素を`approved`にし、要素ごとに承認者の`morivyx.approval/0.1`（`operation: approve`、`scope: single-revision`）を記録し、新しい版を一時領域に書き出して検証してから台帳を置き換える | 検証に通ったときだけ置き換える |
 
 - 要求の要素は`key`で互いを参照できます。関係（`relation`）の`source`・`target`には`key`か既存のstable IDを書きます。
 - 失敗したときは、台帳を変えず、一時領域も残しません。主な失敗：`PROPOSAL_INVALID`（Schemaに合わない）、`PROPOSAL_STALE`（提案後に台帳が進んだ）、`PROPOSAL_TAMPERED`（提案ファイルが検証後に変更された）。
-- 試験は`plugins/koukemo/tests/ledger.test.ts`です。`scripts/check.sh`の段階0で、自動インストールなしで実行します。段階4cでは、組み込み後の`.<harness>/tools/`から道具を動かします。
+- 試験は`plugins/koukemo/tests/ledger.test.ts`です。`scripts/check.sh`の段階0で、自動インストールなしで実行します。段階4cでは、`aidlc engine plugin sync`で導入したプロジェクトで、`state-init`への追記を確かめ、`aidlc koukemo-ledger ensure`で既定の場所に台帳を作成・再利用できることを確かめます。手元のClaude Code・Codexのプラグイン設定は読みません（存在しない一覧を`AIDLC_CLAUDE_PLUGIN_REGISTRY`・`AIDLC_CODEX_CONFIG`に渡し、build出力を`AIDLC_PLUGIN_ROOT`で渡します）。
