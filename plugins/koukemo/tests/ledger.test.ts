@@ -727,10 +727,14 @@ describe("追記とステージの本文にある提案の要求の例", () => {
         const execution = await executionRequest(join(project, "source-manifest.json"), { base: project, agent: actors.agent });
         await adopt(ledger, (await propose(ledger, execution.request, proposals)).path);
       }
-      // 判断の捕捉は計画（K2.3）へ governs でつなぐので、delivery-planning の例も先に採択する
-      if (stage === "koukemo-decision-capture") {
-        const plans = examples.find(([, other]) => JSON.parse(other).aidlc.stage === "delivery-planning")!;
-        await adopt(ledger, (await propose(ledger, JSON.parse(plans[1]), proposals, { baseDir: requests })).path);
+      // 他のステージの要素を参照する例は、そのステージの例を先に採択する（判断の捕捉は計画へ、学びは判断へつなぐ）
+      const prerequisites: Record<string, string[]> = {
+        "koukemo-decision-capture": ["delivery-planning"],
+        "koukemo-learning-review": ["delivery-planning", "koukemo-decision-capture"],
+      };
+      for (const before of prerequisites[stage] ?? []) {
+        const example = examples.find(([, other]) => JSON.parse(other).aidlc.stage === before)!;
+        await adopt(ledger, (await propose(ledger, JSON.parse(example[1]), proposals, { baseDir: requests })).path);
       }
       const { path, proposal } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
       if (proposal.aidlc.stage === "approval-handoff") {

@@ -31,7 +31,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。K1.1・K1.2の要求は`adoptedWith: approval-handoff`を持ち、単独では採択されません。
 
-採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。`state-init`（再開時）と`koukemo-decision-capture`の始めに呼びます。
+採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに呼びます。学びの振り返りの提案は、次のintentの`state-init`で採択されます。
 
 フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
 
@@ -226,11 +226,13 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | 観測と検証から理解の変化を取り出し、次のGoal・判断・知識への提案にする |
-| 実現方法 | 新ステージ：`koukemo-learning-review`（`feedback-optimization`の後） |
-| 入力 | K3.2の検証記録、K4.1の観測記録、上流の学び（learnings）の記録 |
-| 成果物 | `koukemo-learning-review`（学び、見直すべき判断、次の意図の種） |
-| 台帳への提案 | Learning、および新しいGoal・Decisionへの提案、見直す判断への`supersedes`の提案 |
-| 人の判断 | どの学びを次の意図へ回すか |
+| 実現方法 | 新ステージ：`koukemo-learning-review`（運用フェーズの最後。`feedback-optimization`の後） |
+| 入力 | K3.2の検証記録、K4.1の観測記録、上流の`feedback-loop`、K2.2の判断ログ、K1.2の判定基準、上流の学び（learnings）の記録、`koukemo-ledger trace`の結果 |
+| 成果物 | `koukemo-learning-review`（学び、根拠、確からしさ、次の意図の種、見直す判断） |
+| 台帳への提案 | `core.learning`（`insight`・`confidence`・`recommendedChange`）、根拠への`supported_by`（観測・成果物）と`derived_from`（検証）。人の選択に応じて、新しいGoalと`triggers`（次の意図の種）、判断を今見直すなら新しいDecisionと`supersedes`、後で見直すなら既存の判断・Goalへの`triggers`。要求は`koukemo/proposals/requests/koukemo-learning-review.json` |
+| 人の判断 | 学びごとに「次の意図の種にする／判断を今見直す／見直す印を付ける／学びとして残す／残さない」を質問ファイルで選ぶ |
+| 採択 | このステージの後にゲートはないので、次のintentの`state-init`の`adopt-approved`で採択する |
+| 実装 | `stages/operation/koukemo-learning-review.md`、テンプレート`memory/templates/koukemo-learning-review.md` |
 
 上流の学びの仕組み（`stage-protocol-learnings`）は、ワークフローの規則を育てるためのものです。
 K4.2は、プロダクトの目標と判断を見直すためのもので、目的が違います。両方を使います。
@@ -248,12 +250,12 @@ K4.2は、プロダクトの目標と判断を見直すためのもので、目�
 
 ### スコープ
 
-- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です（深さはStandard）。次の上流15ステージと、本プロジェクトの新ステージ`koukemo-decision-capture`（開始フェーズの最後）を含めます。上流ステージは`contributions/`の`adds.scopes`で所属させます。
+- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です（深さはStandard）。次の上流15ステージと、本プロジェクトの新ステージ`koukemo-decision-capture`（開始フェーズの最後）・`koukemo-learning-review`（運用フェーズの最後）を含めます。上流ステージは`contributions/`の`adds.scopes`で所属させます。
   - 初期化：`workspace-scaffold` `workspace-detection` `state-init`
   - 構想：`intent-capture` `scope-definition` `approval-handoff`
   - 開始：`reverse-engineering`（既存のコードがある場合だけ） `requirements-analysis` `units-generation` `delivery-planning` `koukemo-decision-capture`
   - 構築：`functional-design` `code-generation` `build-and-test`
-  - 運用：`observability-setup` `feedback-optimization`
+  - 運用：`observability-setup` `feedback-optimization` `koukemo-learning-review`
 - 市場調査、チーム編成、モックアップ、NFR・インフラ設計、デプロイ系のステージは含めません。個人開発では必要になることが少なく、作業単位もこれらに依存しないためです。
 - 上流の他のスコープ（`feature`、`bugfix`など）で動かすときも、追記とセンサーは対象ステージが走れば働きます。新ステージは`koukemo-personal`にだけ属します。
 

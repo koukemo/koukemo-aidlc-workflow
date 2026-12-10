@@ -31,3 +31,6 @@ operation/observability-setup	  - koukemo-observation-plan
 operation/observability-setup	Plan how the criteria are observed (K4.1)
 operation/feedback-optimization	aidlc koukemo-ledger propose koukemo/proposals/requests/feedback-optimization.json
 operation/feedback-optimization	  - koukemo-observation-record
+operation/koukemo-learning-review	aidlc koukemo-ledger propose koukemo/proposals/requests/koukemo-learning-review.json
+operation/koukemo-learning-review	aidlc koukemo-ledger adopt-approved
+operation/koukemo-learning-review	aidlc koukemo-ledger trace

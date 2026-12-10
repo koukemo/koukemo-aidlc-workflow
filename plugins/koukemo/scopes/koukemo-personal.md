@@ -24,9 +24,9 @@ Core stages join this scope through this plugin's contributions
 
 - Initialization: workspace-scaffold, workspace-detection, state-init
 - Ideation: intent-capture, scope-definition, approval-handoff
-- Inception: reverse-engineering (brownfield only), requirements-analysis, units-generation, delivery-planning
+- Inception: reverse-engineering (brownfield only), requirements-analysis, units-generation, delivery-planning, koukemo-decision-capture (plugin)
 - Construction: functional-design, code-generation, build-and-test
-- Operation: observability-setup, feedback-optimization
+- Operation: observability-setup, feedback-optimization, koukemo-learning-review (plugin)
 
 ## Why these stages
 

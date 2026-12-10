@@ -6,6 +6,7 @@ feedback-optimization
 functional-design
 intent-capture
 koukemo-decision-capture
+koukemo-learning-review
 observability-setup
 requirements-analysis
 reverse-engineering
