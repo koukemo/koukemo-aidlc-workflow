@@ -1,0 +1,241 @@
+---
+type: Workflow Specification
+title: フェーズと作業単位
+description: koukemo-aidlc-workflowの本体。AI-DLCの5フェーズを大きな区分とし、各フェーズに足す作業単位を定める。
+status: Draft
+upstream: awslabs/aidlc-workflows v2.12.0
+---
+
+# フェーズと作業単位
+
+## 読み方
+
+- **フェーズ**は上流AI-DLCの5区分（初期化・構想・開始・構築・運用）をそのまま使います。プラグインはフェーズを増やせないためです。
+- **作業単位**は本プロジェクトが足す一まとまりの作業で、`K<フェーズ番号>.<連番>`で呼びます。
+- 作業単位の実現方法は次の3種類です。
+  - **追記**：上流の既存ステージに手順を足す（プラグインの`contributions/`。上流の本文は変えない）。
+  - **新ステージ**：`koukemo-`で始まる独自ステージを足す（`stages/`）。
+  - **センサー**：成果物を機械的に点検する（`sensors/aidlc-koukemo-*.md`と`tools/`）。
+- 「台帳への提案」は、Morivyxの一時領域へ書くChangeSetの提案です。台帳への採択は、そのステージの承認ゲートで人が承認したときだけ行います（[共通の決まり](#共通の決まり)）。
+- ステージ名・成果物名は上流`v2.12.0`のものです。上流の版を上げるときは、[ロードマップ](../roadmap.md)の「上流追随」で照合します。
+
+## 全体像
+
+| フェーズ | 上流の主なステージ | 作業単位 | 主に残るMorivyxの記録 |
+| --- | --- | --- | --- |
+| 0 初期化 | `workspace-detection` `state-init` `workspace-scaffold` | K0.1 台帳の準備 / K0.2 公開範囲の判定 | Context, Actor, Constraint |
+| 1 構想 | `intent-capture` `scope-definition` `feasibility` `approval-handoff` | K1.1 目標と意図の分離 / K1.2 成功条件の観測可能化 / K1.3 着手の判断 | Goal, Intent, Criterion, Decision |
+| 2 開始 | `requirements-analysis` `domain-design` `contract-design` `units-generation` `delivery-planning` | K2.1 要求と目標の接続 / K2.2 設計判断の捕捉 / K2.3 計画と判断の接続 | Decision, Option, Plan |
+| 3 構築 | `functional-design` `code-generation` `build-and-test` `ci-pipeline` | K3.1 実行と成果物の記録 / K3.2 検証の記録 / K3.3 追跡の点検 / K3.4 公開前の点検 | Execution, Artifact, Verification |
+| 4 運用 | `observability-setup` `feedback-optimization` `incident-response` | K4.1 観測の記録 / K4.2 学びの振り返り | Observation, Learning（次のGoal・Decisionへの提案） |
+
+フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
+
+```text
+初期化 ─▶ 構想 ─▶ 開始 ─▶ 構築 ─▶ 運用
+  K0        K1      K2      K3      K4
+             ▲                       │
+             └──── 学び（K4.2）──────┘
+```
+
+---
+
+## フェーズ0 初期化
+
+ワークフローを始める前に、記録先と、成果物を公開してよいかを決めます。
+
+### K0.1 台帳の準備
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | このプロジェクトのMorivyx台帳の場所を決め、初回は作成する |
+| 実現方法 | 追記：`state-init` |
+| 入力 | ワークスペース検出の結果 |
+| 成果物 | `koukemo-ledger-manifest`（台帳の場所、Morivyxの版、Schemaの版、一時領域の場所） |
+| 台帳への提案 | Context（対象リポジトリ、信頼境界）、Actor（人、使うハーネス） |
+| 人の判断 | 台帳を作る場所。既存の台帳があれば再利用するか |
+| 完了の条件 | Morivyxの検証で台帳が読めること |
+
+### K0.2 公開範囲の判定
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 成果物と台帳を公開する前提か、非公開かを最初に決める |
+| 実現方法 | 追記：`workspace-detection` |
+| 成果物 | `koukemo-disclosure-boundary`（公開・非公開の区分、公開してはならない情報の種類） |
+| 台帳への提案 | Constraint（公開範囲） |
+| 人の判断 | 公開・非公開の区分 |
+| 後続への影響 | 「公開」のとき、K3.4のセンサーが働く |
+
+---
+
+## フェーズ1 構想
+
+何を目指すかを、解決方法と分けて書き留めます。
+
+### K1.1 目標と意図の分離
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 「実現したい観測可能な状態（Goal）」と「それを人がどう解釈しているか（Intent）」を分ける |
+| 実現方法 | 追記：`intent-capture` |
+| 入力 | `intent-statement` |
+| 成果物 | `koukemo-goal-intent-map`（Goalごとに受益者、範囲、制約、時間軸。Intentごとに動機、優先、譲れない条件） |
+| 台帳への提案 | Goal, Intent, その関係 |
+| 人の判断 | Goalが「解決方法」になっていないか |
+
+### K1.2 成功条件の観測可能化
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 各Goalの達成を、何をどう観測して判定するかを決める |
+| 実現方法 | 追記：`scope-definition` |
+| 成果物 | `koukemo-success-criteria`（Goalごとの判定基準、観測の方法、観測の主体） |
+| 台帳への提案 | Criterion, Goalとの関係 |
+| 完了の条件 | すべてのGoalに一つ以上の判定基準がある |
+
+### K1.3 着手の判断
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 進める・進めないを、退けた案と見直す条件つきで記録する |
+| 実現方法 | 追記：`approval-handoff` |
+| 成果物 | `koukemo-go-decision`（選んだ案、「やらない」を含む退けた案、根拠、見直す条件） |
+| 台帳への提案 | Decision, Option |
+| 人の判断 | 承認ゲートそのもの。承認時にK1.1〜K1.3の提案をまとめて採択する |
+
+---
+
+## フェーズ2 開始
+
+要求と設計の判断を、目標へつなげて残します。
+
+### K2.1 要求と目標の接続
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 各要求がどのGoalと判定基準に仕えるかを明示する |
+| 実現方法 | 追記：`requirements-analysis` |
+| 成果物 | 要求文書への「対応するGoal」欄（成果物名は上流のまま。`produces`に`koukemo-requirement-goal-links`を足す） |
+| 台帳への提案 | 要求の参照（Artifact）とGoalの関係 |
+| 完了の条件 | どのGoalにもつながらない要求が、理由つきで列挙されている |
+
+### K2.2 設計判断の捕捉
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | ドメイン設計・契約設計・単位分割の中で下した判断を、ADRに相当する形で拾い上げる |
+| 実現方法 | 新ステージ：`koukemo-decision-capture`（`units-generation`の後） |
+| 入力 | `domain-design`、`contract-design`、`units-generation`の成果物（あれば） |
+| 成果物 | `koukemo-decision-log`（判断ごとに、問い、選んだ案、退けた案、根拠、影響、見直す条件） |
+| 台帳への提案 | Decision, Option, 根拠となるKnowledgeまたは外部資料の参照 |
+| レビュー | 上流の`aidlc-architecture-reviewer-agent`による助言型レビュー |
+| 人の判断 | 記録する判断の取捨。小さすぎる判断は記録しない |
+
+### K2.3 計画と判断の接続
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 作業単位（unit）ごとの計画が、どの判断に基づくかをつなぐ |
+| 実現方法 | 追記：`delivery-planning` |
+| 成果物 | `koukemo-plan-decision-links` |
+| 台帳への提案 | Plan, Decisionとの関係 |
+
+---
+
+## フェーズ3 構築
+
+何を実行し、何ができ、何で確かめたかを、版を固定して残します。
+
+### K3.1 実行と成果物の記録
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 単位ごとのコード生成を、誰が（人・AI・ツール）、何を入力に行い、何を生んだかとして残す |
+| 実現方法 | 追記：`code-generation`（単位ごと） |
+| 成果物 | `koukemo-execution-record`（実行主体、入力の版、生成した成果物のパスとコミット） |
+| 台帳への提案 | Execution, Artifact（コミットやファイルの参照と検査値。中身は写さない） |
+| 記録しないもの | AIの思考過程、会話の全文 |
+
+### K3.2 検証の記録
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | テストの定義ではなく、「どの版を、どの環境で、どの判定基準に照らし、どう判定したか」を残す |
+| 実現方法 | 追記：`build-and-test` |
+| 成果物 | `koukemo-verification-record` |
+| 台帳への提案 | Verification（対象の版、環境、判定基準、結果）, Criterionとの関係 |
+| 完了の条件 | K1.2の判定基準のうち、構築で確かめられるものに結果がある |
+
+### K3.3 追跡の点検
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 成果物から、計画・判断・目標までたどれるかを機械的に点検する |
+| 実現方法 | センサー：`aidlc-koukemo-trace`（`code-generation`と`build-and-test`へ`adds.sensors`で結ぶ） |
+| 判定 | たどれない成果物、結果のない判定基準を助言として出す。ゲートを止めるかは段階的に決める（初めは助言のみ） |
+
+### K3.4 公開前の点検
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 公開する前提のプロジェクトで、成果物と台帳に公開してはならない情報が入っていないかを点検する |
+| 実現方法 | センサー：`aidlc-koukemo-disclosure`（K0.2が「公開」のときだけ働く） |
+| 判定 | メールアドレス、内部のホスト名、秘密情報らしい文字列、K0.2で指定した語句 |
+| 人の判断 | 誤検出の扱い。除外は理由つきで記録する |
+
+---
+
+## フェーズ4 運用
+
+観測したことを証拠として残し、学びを次の判断への提案にします。
+
+### K4.1 観測の記録
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 運用で観測した結果を、真理ではなく証拠として残す |
+| 実現方法 | 追記：`observability-setup`、`feedback-optimization`、`incident-response` |
+| 成果物 | `koukemo-observation-record`（観測対象、方法、主体、観測時刻と記録時刻） |
+| 台帳への提案 | Observation, 対応するCriterionとの関係 |
+
+### K4.2 学びの振り返り
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 観測と検証から理解の変化を取り出し、次のGoal・判断・知識への提案にする |
+| 実現方法 | 新ステージ：`koukemo-learning-review`（`feedback-optimization`の後） |
+| 入力 | K3.2の検証記録、K4.1の観測記録、上流の学び（learnings）の記録 |
+| 成果物 | `koukemo-learning-review`（学び、見直すべき判断、次の意図の種） |
+| 台帳への提案 | Learning、および新しいGoal・Decisionへの提案、見直す判断への`supersedes`の提案 |
+| 人の判断 | どの学びを次の意図へ回すか |
+
+上流の学びの仕組み（`stage-protocol-learnings`）は、ワークフローの規則を育てるためのものです。
+K4.2は、プロダクトの目標と判断を見直すためのもので、目的が違います。両方を使います。
+
+---
+
+## 共通の決まり
+
+### 提案と採択
+
+1. 各作業単位は、Morivyxの一時領域へChangeSetの**提案**だけを書く。台帳の正本は直接変えない。
+2. ステージの承認ゲートで人が承認したとき、そのステージで出た提案をMorivyxで検証し、一つのChangeSetとして採択する。
+3. 承認されなかった提案は採択しない。差し戻しで作り直した提案は、前の提案を置き換える。
+4. 検証に失敗した提案は、承認ゲートで失敗の内容を示す。ゲートを通すかどうかは人が決める。
+
+### スコープ
+
+- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です。上流の初期化・`intent-capture`・`scope-definition`・`approval-handoff`・`requirements-analysis`・`units-generation`・`code-generation`・`build-and-test`・`feedback-optimization`と、本プロジェクトの新ステージを含めます（構成はフェーズ1で検証して確定）。
+- 上流の他のスコープ（`feature`、`bugfix`など）で動かすときも、追記とセンサーは対象ステージが走れば働きます。新ステージは`koukemo-personal`にだけ属します。
+
+### 名前
+
+- プラグイン名は`koukemo`です。上流の規則により、成果物・ステージ・エージェント・スコープは`koukemo-`で始め、センサーの定義ファイルは`aidlc-koukemo-<名前>.md`とします。
+- 上流のプラグインは本体を改変できず、追加しかできません。本プロジェクトもその範囲に収めます。
+
+### 未確定の事項
+
+- 台帳を書き込む道具をAI-DLCのツール（TypeScript）から呼ぶか、MorivyxのPython中核を子プロセスで呼ぶか（ロードマップのR2.2で決める）。
+- K3.3の点検をゲートを止める判定にするか。
+- 上流の`when:`による条件付き実行が実装されたら、K3.4を`when:`へ移すか。

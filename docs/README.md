@@ -1,0 +1,25 @@
+---
+type: Documentation Index
+title: 文書の入口
+description: koukemo-aidlc-workflowの文書一覧。
+---
+
+# 文書の入口
+
+## 構想と本体
+
+- [構想](concept.md)
+- [フェーズと作業単位](workflow/phases-and-work-units.md)
+- [Morivyxとの対応](workflow/morivyx-mapping.md)
+
+## 進め方と規則
+
+- [ロードマップ](roadmap.md)
+- [公開のための規則](publication-policy.md)
+- [貢献の方法](../CONTRIBUTING.md)
+
+## 設計判断
+
+- [ADR-0001: フォークせずプラグインとして作る](adr/0001-plugin-over-fork.md)
+- [ADR-0002: 台帳へは提案だけを書き、承認ゲートで採択する](adr/0002-morivyx-proposals-only.md)
+- [ADR-0003: ライセンスと名前](adr/0003-license-and-naming.md)
