@@ -617,6 +617,22 @@ describe("追跡の点検（K3.3）", () => {
     expect(report.findings.some((f: string) => f.includes("requirements-analysis/NFR1"))).toBe(true);
   });
 
+  test("対象のない観測を挙げる（K4.1）", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    await propose(ledger, {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "feedback-optimization", workUnit: "K4.1" },
+      elements: [
+        { key: "O1", type: "core.observation", attributes: { method: "m", observedAt: "2026-01-01T00:00:00Z", value: "p95 180ms" } },
+        { key: "O2", type: "core.observation", attributes: { method: "m", observedAt: "2026-01-01T00:00:00Z", value: "cost" } },
+        { key: "X", type: "core.artifact", attributes: { artifactKind: "document", uri: "slo-report.md" } },
+        { relation: "observes", source: "O1", target: "X" },
+      ],
+    }, proposals);
+    const report = await traceReport(ledger, proposals);
+    expect(report.observations_without_subject.map((e: any) => e.ref)).toEqual(["feedback-optimization/O2"]);
+    expect(report.findings.some((f: string) => f.includes("cost"))).toBe(true);
+  });
+
   test("センサーは台帳がなければ 127、あれば JSON を出す", async () => {
     const project = join(work, "sensor-project");
     const sensor = join(import.meta.dir, "..", "tools", "aidlc-sensor-koukemo-trace.ts");
