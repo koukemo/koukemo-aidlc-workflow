@@ -78,12 +78,14 @@ scripts/check.sh
 | 段階 | 内容 | 合格の条件 |
 | --- | --- | --- |
 | 1 | `aidlc-plugin-validate.ts` | エラー0件 |
-| 2 | `aidlc-plugin-test.ts`（使い捨てのプロジェクト） | `CLEAN`、落とされた追加0件、2回目の組み込みで結果が同じ |
-| 3 | `aidlc-plugin-build.ts`（claude） | `COMPLETE` |
+| 2 | `aidlc-plugin-test.ts`（ハーネスごとの使い捨てのプロジェクト） | `CLEAN`、落とされた追加0件、2回目の組み込みで結果が同じ |
+| 3 | `aidlc-plugin-build.ts`（ハーネスごと） | `COMPLETE` |
 | 4 | build出力の`hooks/compose.ts`を使い捨てのプロジェクトで実行 | `koukemo-personal`で`EXECUTE`になるステージが`plugins/koukemo/tests/expected-koukemo-personal.txt`と一致 |
 | 5 | 組み込み後の`aidlc doctor --offline` | `0 problems` |
 
 - `aidlc`の場所は`~/.local/share/aidlc/active-executable`から求めます。別の場所の`aidlc`を使う場合は`AIDLC_EXE`に実行ファイル本体のパスを渡します。
+- 段階2〜5は、Claude Code（`claude`）とCodex CLI（`codex`）の両方で行います。対象を絞る場合は`HARNESSES=claude scripts/check.sh`のように指定します。
+- 段階4では、build出力の`hooks/hooks.json`と同じ環境変数（`AIDLC_PROJECT_DIR`・`AIDLC_HARNESS_DIR`・`AIDLC_HARNESS_NAME`）を渡して`compose.ts`を実行します。
 - 使い捨てのプロジェクトは一時フォルダに作り、終了時に消します。
 - スコープの所属を変えたときは、期待値のファイルも同じ変更で更新します。
 
