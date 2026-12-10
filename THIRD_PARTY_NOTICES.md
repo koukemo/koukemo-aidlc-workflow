@@ -9,7 +9,7 @@ description: 組み合わせる上流プロジェクトと、その条件の扱�
 | 名前 | 使い方 | ライセンス | 同梱 |
 | --- | --- | --- | --- |
 | [AI-DLC Workflows](https://github.com/awslabs/aidlc-workflows) `v2.12.0` | プラグインの組み込み先。ステージ名・成果物名・プラグイン形式を参照する | `MIT-0` | しない |
-| [Morivyx](https://github.com/koukemo/morivyx) `v0.1.0`以降 | 判断と証拠を記録する台帳。Node.jsの中核`@morivyx/kernel`をTypeScriptから呼び出す | `Apache-2.0` | しない |
+| [Morivyx](https://github.com/koukemo/morivyx) コミット`b471be4`（`scripts/morivyx-pin.env`） | 判断と証拠を記録する台帳。Node.jsの中核`@morivyx/kernel`をTypeScriptから呼び出す | `Apache-2.0` | しない |
 
 ## 扱いの方針
 

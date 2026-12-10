@@ -96,3 +96,11 @@ scripts/check.sh
 - 上流の`install.sh`は、ワークフローに書いたSHA-256と照合してから、版を固定して実行します。
 - 外部のactionはコミットのSHAで固定し、権限は`contents: read`だけにしています。
 - 上流の版を上げるときは、`AIDLC_VERSION`と`AIDLC_INSTALLER_SHA256`（新しい版の`checksums.txt`にある`install.sh`の値）を同じ変更で更新します。
+
+## Morivyxの中核をBunから使えるかの確認
+
+```sh
+scripts/check-morivyx-bun.sh
+```
+
+`scripts/morivyx-pin.env`で固定した版のMorivyxを取得し、Node.jsで作った基準と、aidlc内蔵のBunで1ファイルにまとめたkernelの読取結果が一致するかを確かめます。Node.js 26.13.0以上とnpmが要ります。結果と判断は[ADR-0004](adr/0004-typescript-ledger-tool.md)にあります。CIでは`morivyx-bun`ジョブで実行します。
