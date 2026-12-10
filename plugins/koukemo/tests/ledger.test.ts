@@ -87,7 +87,7 @@ describe("propose", () => {
     expect(proposal.review.semanticDiffDigest).toMatch(/^sha256:/);
     for (const element of proposal.candidateElements) {
       expect(element.reviewState).toBe("proposed");
-      expect(element.extensions[AIDLC_EXTENSION]).toEqual(request().aidlc);
+      expect(element.extensions[AIDLC_EXTENSION]).toMatchObject(request().aidlc);
     }
   });
 
@@ -486,6 +486,63 @@ describe("単位ごとの提案と adopt-approved", () => {
   });
 });
 
+describe("covers（K3.2）", () => {
+  test("台帳の判定基準すべてに検証がなければ REQUEST_INCOMPLETE、except で除けば通る", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    const ideation: ProposalRequest = {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "approval-handoff", workUnit: "K1.3" },
+      elements: [
+        { key: "G1", type: "core.goal", attributes: { statement: "s", beneficiaries: ["b"], scope: "c" } },
+        { key: "C1", type: "core.criterion", attributes: { evaluationRule: "r1", method: "m", necessity: "required" } },
+        { key: "C2", type: "core.criterion", attributes: { evaluationRule: "r2", method: "m", necessity: "desirable" } },
+        { relation: "has_criterion", source: "G1", target: "C1" },
+        { relation: "has_criterion", source: "G1", target: "C2" },
+      ],
+    };
+    await adopt(ledger, (await propose(ledger, ideation, proposals)).path);
+    const criteria = await list(ledger, { type: "core.criterion" });
+    const goal = (await list(ledger, { type: "core.goal" }))[0].id;
+    const [c1, c2] = criteria.sort((a: any, b: any) => a.attributes.evaluationRule.localeCompare(b.attributes.evaluationRule)).map((c: any) => c.id);
+    const verification = (except?: string[]): ProposalRequest => ({
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "build-and-test", workUnit: "K3.2" },
+      covers: [{ type: "core.criterion", relation: "against", ...(except ? { except } : {}) }],
+      elements: [
+        { key: "V1", type: "core.verification", attributes: { method: "bun test (node 26)", result: "Met: 10/10" } },
+        { relation: "against", source: "V1", target: c1 },
+        { relation: "evaluates", source: "V1", target: goal },
+      ],
+    });
+    await expectLedgerError(propose(ledger, verification(), proposals), "REQUEST_INCOMPLETE");
+    const { path } = await propose(ledger, verification([c2]), proposals);
+    await adopt(ledger, path);
+    expect((await list(ledger, { type: "core.verification" })).length).toBe(1);
+  });
+});
+
+test("採択済みの要素を <stage>[:<unit>]/<key> で参照でき、曖昧なら誤り", async () => {
+  await initLedger(ledger, { humanName: "tester" });
+  await adopt(ledger, (await propose(ledger, request(), proposals)).path); // stage: request().aidlc.stage、key: goal
+  const stage = request().aidlc.stage;
+  const goal = (await list(ledger, { type: "core.goal" }))[0];
+  expect(goal.aidlc.key).toBe("goal");
+  const verify: ProposalRequest = {
+    format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "build-and-test", workUnit: "K3.2" },
+    elements: [
+      { key: "C", type: "core.criterion", attributes: { evaluationRule: "r", method: "m", necessity: "required" } },
+      { key: "V1", type: "core.verification", attributes: { method: "m", result: "Met" } },
+      { relation: "against", source: "V1", target: "C" },
+      { relation: "evaluates", source: "V1", target: `${stage}/goal` },
+    ],
+  };
+  const { proposal } = await propose(ledger, verify, proposals);
+  expect(proposal.candidateElements[3].attributes.target).toBe(goal.id);
+  // 同じ stage/key の要素がもう1つ採択されると、参照は曖昧になる
+  await adopt(ledger, (await propose(ledger, request(), proposals)).path);
+  await expectLedgerError(propose(ledger, verify, proposals), "REQUEST_INVALID");
+  // 採択前の要素や、単位の違う参照には当たらない
+  await expectLedgerError(propose(ledger, { ...verify, elements: [...verify.elements.slice(0, 3), { relation: "evaluates", source: "V1", target: `${stage}:u1/goal` }] }, proposals), "REQUEST_INVALID");
+});
+
 describe("extends", () => {
   const criterionRequest = (extendsPaths: string[]): ProposalRequest => ({
     format: PROPOSAL_REQUEST_FORMAT,
@@ -552,6 +609,18 @@ describe("追記とステージの本文にある提案の要求の例", () => {
       for (const [, other] of examples) {
         const parsed = JSON.parse(other);
         await Bun.write(join(requests, `${parsed.aidlc.stage}.json`), other);
+      }
+      // 構想フェーズより後のステージの例は、構想の提案（K1.3 のまとめた提案）と単位 u1 の実行の記録を採択した台帳に対して試す
+      const stage = JSON.parse(json).aidlc.stage;
+      if (!["intent-capture", "scope-definition", "approval-handoff"].includes(stage)) {
+        const ideation = examples.find(([, other]) => JSON.parse(other).aidlc.stage === "approval-handoff")!;
+        await adopt(ledger, (await propose(ledger, JSON.parse(ideation[1]), proposals, { baseDir: requests })).path);
+        const project = join(work, "project");
+        await Bun.write(join(project, "src", "u1.ts"), "export {};\n");
+        await Bun.write(join(project, "source-manifest.json"), JSON.stringify({ stage: "code-generation", unit: "u1", version: 1, writes: [{ path: "src/u1.ts" }] }));
+        const actors = JSON.parse(await readFile(join(ledger, "koukemo-ledger.json"), "utf8")).actors;
+        const execution = await executionRequest(join(project, "source-manifest.json"), { base: project, agent: actors.agent });
+        await adopt(ledger, (await propose(ledger, execution.request, proposals)).path);
       }
       const { path, proposal } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
       if (proposal.aidlc.stage === "approval-handoff") {

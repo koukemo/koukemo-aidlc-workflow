@@ -180,9 +180,10 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | テストの定義ではなく、「どの版を、どの環境で、どの判定基準に照らし、どう判定したか」を残す |
 | 実現方法 | 追記：`build-and-test` |
-| 成果物 | `koukemo-verification-record` |
-| 台帳への提案 | Verification（対象の版、環境、判定基準、結果）, Criterionとの関係 |
-| 完了の条件 | K1.2の判定基準のうち、構築で確かめられるものに結果がある |
+| 成果物 | `koukemo-verification-record`（判定基準ごとに、確かめた版、環境、根拠、結果。構築で確かめない判定基準とその理由） |
+| 台帳への提案 | Verification（`method`に手順と環境、`result`に判定と実測値）、`against`（Verification→Criterion。Core 0.2ではちょうど1つ）、`evaluates`（Verification→K3.1の変更全体のArtifact。なければGoal） |
+| 完了の条件 | 採択済みの判定基準すべてに検証があるか、`except`に挙げて理由を書いている。要求の`covers`で道具が確かめる |
+| 実装 | 手順1の前に`adopt-approved`、手順11（完了の報告）の前に記録と提案を追記。判定は上流のTarget Verification Matrixに従い、そこで満たしていないものを`Met`にしない。テンプレート`memory/templates/koukemo-verification-record.md` |
 
 ### K3.3 追跡の点検
 

@@ -61,6 +61,12 @@ export type ProposalRequest = {
    * そのため、この提案は単独では採択しない（adopt-approved）。例：K1.1・K1.2 は "approval-handoff"。
    */
   adoptedWith?: string;
+  /**
+   * 台帳にある要素も含めた完了の条件。type の要素（台帳の採択済みのものと、この要求のもの）がすべて、
+   * この要求の relation の行き先になっていることを求める。except には除く要素の stable ID か key を書く。
+   * 例：{ "type": "core.criterion", "relation": "against" } は「すべての判定基準に検証がある」。
+   */
+  covers?: Array<{ type: string; relation: string; except?: string[] }>;
   /** 要素は key で互いを参照できる。関係の source・target には key か既存の stable ID を書く。 */
   elements: RequestElement[];
 };
@@ -181,9 +187,33 @@ function validateRequest(request: ProposalRequest): void {
     request.requires.some((r) => typeof r?.type !== "string" || typeof r?.relation !== "string"))) {
     throw new LedgerError("REQUEST_INVALID", "requires は { type, relation } の配列にします。");
   }
+  if (request.covers !== undefined && (!Array.isArray(request.covers) ||
+    request.covers.some((r) => typeof r?.type !== "string" || typeof r?.relation !== "string" ||
+      (r.except !== undefined && (!Array.isArray(r.except) || r.except.some((e) => typeof e !== "string")))))) {
+    throw new LedgerError("REQUEST_INVALID", "covers は { type, relation, except? } の配列にします。");
+  }
   if (request.adoptedWith !== undefined && (typeof request.adoptedWith !== "string" || !request.adoptedWith)) {
     throw new LedgerError("REQUEST_INVALID", "adoptedWith はステージ名にします。");
   }
+}
+
+/** covers を確かめる。台帳の要素は採択済み（approved）のものだけを数える。 */
+function checkCovers(request: ProposalRequest, ledgerElements: Element[]): void {
+  const missing: string[] = [];
+  for (const rule of request.covers ?? []) {
+    const predicate = rule.relation.replace(/^core\./, "");
+    // 参照（"<stage>/<key>"）は stable ID に直してから比べる
+    const normalize = (ref: string) => findByReference(ref, ledgerElements) ?? ref;
+    const targets = new Set(request.elements.flatMap((item) =>
+      "relation" in item && item.relation.replace(/^core\./, "") === predicate ? [normalize(item.target)] : []));
+    const except = new Set((rule.except ?? []).map(normalize));
+    const wanted = [
+      ...ledgerElements.filter((e) => e.kind === "entity" && e.type === rule.type && e.reviewState === "approved").map((e) => e.id),
+      ...request.elements.flatMap((item) => ("key" in item && item.type === rule.type ? [item.key] : [])),
+    ];
+    for (const ref of wanted) if (!targets.has(ref) && !except.has(ref)) missing.push(`${ref}（${rule.type} が ${predicate} の行き先にない）`);
+  }
+  if (missing.length) throw new LedgerError("REQUEST_INCOMPLETE", `完了の条件を満たしていません: ${missing.join("、")}`, missing);
 }
 
 /** requires を確かめる。満たさない要素の key を挙げて REQUEST_INCOMPLETE にする。 */
@@ -227,12 +257,33 @@ export async function resolveRequest(request: ProposalRequest, baseDir?: string)
     return out;
   };
   const elements = await flatten(request, baseDir === undefined ? undefined : resolve(baseDir), []);
-  const resolved = { format: request.format, aidlc: request.aidlc, requires: request.requires, adoptedWith: request.adoptedWith, elements };
+  const resolved = {
+    format: request.format, aidlc: request.aidlc, requires: request.requires, covers: request.covers, adoptedWith: request.adoptedWith, elements,
+  };
   checkRequires(resolved);
   return resolved;
 }
 
-function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: Set<string>, recordedAt: string): Element[] {
+/**
+ * "<stage>[:<unit>]/<key>"（例：scope-definition/C1、code-generation:u1/A0）で、台帳の採択済みの要素を引く。
+ * 提案のときの key は要素の拡張 koukemo.dev/aidlc に残っている。形が違えば undefined、複数当たれば誤り。
+ */
+export function findByReference(ref: string, elements: Element[]): string | undefined {
+  const match = /^([a-z0-9][a-z0-9-]*)(?::([^/]+))?\/([^/]+)$/.exec(ref);
+  if (!match) return undefined;
+  const [, stage, unit, key] = match;
+  const hits = elements.filter((e) => {
+    const context = e.extensions?.[AIDLC_EXTENSION];
+    return e.kind === "entity" && e.reviewState === "approved" && context?.stage === stage && (context?.unit ?? undefined) === unit && context?.key === key;
+  });
+  if (hits.length > 1) {
+    throw new LedgerError("REQUEST_INVALID", `参照 ${ref} に当たる要素が ${hits.length} 件あります。stable ID で書いてください: ${hits.map((e) => e.id).join(", ")}`);
+  }
+  return hits[0]?.id;
+}
+
+function buildCandidates(request: ProposalRequest, actors: Actors, existing: Element[], recordedAt: string): Element[] {
+  const existingIds = new Set(existing.map((e) => e.id));
   const keys = new Map<string, string>();
   for (const item of request.elements) {
     if ("key" in item) {
@@ -241,7 +292,7 @@ function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: 
     }
   }
   const resolveRef = (ref: string) => {
-    const id = keys.get(ref) ?? (existingIds.has(ref) ? ref : undefined);
+    const id = keys.get(ref) ?? (existingIds.has(ref) ? ref : findByReference(ref, existing));
     if (!id) throw new LedgerError("REQUEST_INVALID", `参照先がありません: ${ref}`);
     return id;
   };
@@ -253,7 +304,9 @@ function buildCandidates(request: ProposalRequest, actors: Actors, existingIds: 
       extensions: { [AIDLC_EXTENSION]: { ...(item.aidlc ?? request.aidlc) } },
     };
     if ("key" in item) {
-      return withRevision({ ...common, kind: "entity", id: keys.get(item.key)!, type: item.type, attributes: item.attributes });
+      // key を拡張に残し、後のステージから "<stage>[:<unit>]/<key>" で参照できるようにする
+      const extensions = { [AIDLC_EXTENSION]: { ...(item.aidlc ?? request.aidlc), key: item.key } };
+      return withRevision({ ...common, extensions, kind: "entity", id: keys.get(item.key)!, type: item.type, attributes: item.attributes });
     }
     // 述語は "interprets" と "core.interprets" のどちらの書き方も受け付ける
     const predicate = item.relation.replace(/^core\./, "");
@@ -299,7 +352,8 @@ export async function propose(
   const manifest = await readManifest(ledger);
   const recordedAt = options.recordedAt ?? now();
   const base = await packageReader.readGraphPackage(ledger);
-  const candidates = buildCandidates(request, manifest.actors, new Set(base.elements.map((e: Element) => e.id)), recordedAt);
+  checkCovers(request, base.elements);
+  const candidates = buildCandidates(request, manifest.actors, base.elements, recordedAt);
   const changeSetId = stableId();
   const changeSet = buildChangeSet(base, candidates, manifest.actors.agent, recordedAt, changeSetId);
   let review;

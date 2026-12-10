@@ -161,8 +161,10 @@ run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name 
 - `extends`（要求ファイルからの相対パスの配列）で、先に書いた要求を取り込めます。取り込んだ要素は先に並び、元の要求のAI-DLCの文脈を保ちます。この要求からも、それらの`key`を参照できます。循環は誤りになります。
 - `adoptedWith`（ステージ名）があれば、その提案は単独では採択しません。指定したステージの提案に取り込まれて、一緒に採択されます。
 - `adopt-approved`は、AI-DLCの監査記録（`aidlc engine audit history`）で、提案の後の最初のゲートの結果が承認だった提案だけを採択します。採択した提案は`adopted/`、差し戻された提案は`rejected/`、置き換えられた提案は`superseded/`に移します。最新の提案は「ステージと単位」の組ごとに決め、単位のあるゲートは同じ単位の提案だけを承認します。台帳が提案の後に進んでいても、要素がすべて新規作成なら、基にする版を付け替えて採択します（[ADR-0005](adr/0005-adopt-on-audited-approval.md)）。手での`adopt`は付け替えません。
+- `covers`（`{ "type", "relation", "except"? }`の配列）は、台帳の採択済みの要素も含めた完了の条件です。`type`の要素がすべてこの要求の`relation`の行き先になっていなければ、`REQUEST_INCOMPLETE`で止まります。`except`に挙げたものは除きます。
+- 採択済みの要素は、stable IDのほか`<ステージ>[:<単位>]/<key>`（例：`scope-definition/C1`、`code-generation:u1/A0`）でも参照できます。提案のときの`key`は、要素の拡張`koukemo.dev/aidlc`に残しています。当たる要素が複数あれば`REQUEST_INVALID`になるので、stable IDで書きます。
 - `requires`（`{ "type", "relation" }`の配列）は完了の条件です。取り込んだものを含め、`type`の要素がすべて`relation`の起点になっていなければ、`REQUEST_INCOMPLETE`で止まります。
-- 追記の本文に載せた要求の例（`koukemo.ledger-proposal-request/0.1`を含む`json`のコードブロック）は、単体試験がすべて取り出し、本文どおり`requests/<ステージ>.json`に置いて、提案・採択できることを確かめます。
+- 追記の本文に載せた要求の例（`koukemo.ledger-proposal-request/0.1`を含む`json`のコードブロック）は、単体試験がすべて取り出し、本文どおり`requests/<ステージ>.json`に置いて、提案・採択できることを確かめます。構想フェーズより後のステージの例は、構想の提案と単位`u1`の実行の記録を採択した台帳に対して試します。
 - 段階4dでは、本物の監査記録に試験のためだけに`GATE_REJECTED`・`GATE_APPROVED`を書き、差し戻した提案が台帳に入らず、承認した提案だけが入ることを確かめます。
 - `koukemo-personal`の実行順の制約（左が右より先）は`plugins/koukemo/tests/expected-order.txt`に書き、段階4で照合します。
 - 組み込み後のステージ本文に入っているべき文言は`plugins/koukemo/tests/expected-fragments.txt`に書き、`scripts/check.sh`の段階4cで照合します。

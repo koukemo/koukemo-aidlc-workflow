@@ -17,3 +17,6 @@ inception/koukemo-decision-capture	aidlc koukemo-ledger adopt-approved
 construction/code-generation	aidlc koukemo-ledger record-execution --manifest
 construction/code-generation	  - koukemo-execution-record
 construction/code-generation	Adopt what was approved so far
+construction/build-and-test	aidlc koukemo-ledger propose koukemo/proposals/requests/build-and-test.json
+construction/build-and-test	  - koukemo-verification-record
+construction/build-and-test	Adopt what was approved so far

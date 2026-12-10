@@ -108,8 +108,9 @@ project root, replacing any earlier one. Per decision: one `core.decision`
 (attributes `artifactKind`, `uri`) for a document, or a `core.knowledge`
 (attributes `claim`, `epistemicState` such as `observed` or `assumed`,
 `scope`) for a fact, with `supported_by` from the decision. Add `addresses`
-from a decision to each Goal it serves, using the Goal's stable ID from Step 1;
-leave `addresses` out when no Goals are approved yet.
+from a decision to each Goal it serves. Refer to an approved Goal by its key
+from `koukemo-goal-intent-map` as `intent-capture/G1` (or by the stable ID from
+Step 1); leave `addresses` out when no Goals are approved yet.
 
 ```json
 {
@@ -124,7 +125,8 @@ leave `addresses` out when no Goals are approved yet.
     { "relation": "considers", "source": "D1", "target": "D1-O1" },
     { "relation": "considers", "source": "D1", "target": "D1-O2" },
     { "relation": "selects", "source": "D1", "target": "D1-O1" },
-    { "relation": "supported_by", "source": "D1", "target": "D1-E1" }
+    { "relation": "supported_by", "source": "D1", "target": "D1-E1" },
+    { "relation": "addresses", "source": "D1", "target": "intent-capture/G1" }
   ]
 }
 ```
