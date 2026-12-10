@@ -29,6 +29,14 @@ if [ "${1:-}" = "--check" ]; then
     diff -rq "$work/koukemo" "$out" >&2 || true
     exit 1
   fi
+  # 作業ツリーにあっても Git が無視していれば配布されない（.gitignore の例外漏れ）。追跡しているものだけで比べる
+  (cd "$work/koukemo" && find . -type f | sed 's#^\./##' | sort) > "$work/built.txt"
+  git -C "$repo" ls-files marketplace/koukemo | sed 's#^marketplace/koukemo/##' | sort > "$work/tracked.txt"
+  if ! diff "$work/built.txt" "$work/tracked.txt" >/dev/null; then
+    echo "NG: marketplace/koukemo に Git で追跡していないファイルがあります（.gitignore を確かめてください）" >&2
+    diff "$work/built.txt" "$work/tracked.txt" | head -20 >&2 || true
+    exit 1
+  fi
   # 直下のマーケットプレイスの版とプラグインの版が一致する
   version=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$plugin/.aidlc-plugin/plugin.json")
   grep -q "\"version\": \"$version\"" "$repo/.claude-plugin/marketplace.json" || { echo "NG: .claude-plugin/marketplace.json の版が $version ではありません" >&2; exit 1; }
