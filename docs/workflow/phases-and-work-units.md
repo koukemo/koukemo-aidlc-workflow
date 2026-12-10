@@ -226,7 +226,13 @@ K4.2は、プロダクトの目標と判断を見直すためのもので、目�
 
 ### スコープ
 
-- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です。上流の初期化・`intent-capture`・`scope-definition`・`approval-handoff`・`requirements-analysis`・`units-generation`・`code-generation`・`build-and-test`・`feedback-optimization`と、本プロジェクトの新ステージを含めます（構成はフェーズ1で検証して確定）。
+- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です（深さはStandard）。次の上流15ステージと、本プロジェクトの新ステージを含めます。上流ステージは`contributions/`の`adds.scopes`で所属させます。
+  - 初期化：`workspace-scaffold` `workspace-detection` `state-init`
+  - 構想：`intent-capture` `scope-definition` `approval-handoff`
+  - 開始：`reverse-engineering`（既存のコードがある場合だけ） `requirements-analysis` `units-generation` `delivery-planning`
+  - 構築：`functional-design` `code-generation` `build-and-test`
+  - 運用：`observability-setup` `feedback-optimization`
+- 市場調査、チーム編成、モックアップ、NFR・インフラ設計、デプロイ系のステージは含めません。個人開発では必要になることが少なく、作業単位もこれらに依存しないためです。
 - 上流の他のスコープ（`feature`、`bugfix`など）で動かすときも、追記とセンサーは対象ステージが走れば働きます。新ステージは`koukemo-personal`にだけ属します。
 
 ### 台帳を書く道具
