@@ -46,3 +46,23 @@ aidlc config --project-dir "$scratch" --harness claude --yes
 | 日付 | 環境 | aidlc | 結果 |
 | --- | --- | --- | --- |
 | 2026-12-10 | Linux x64（Ubuntu） | 2.12.0（runtime 2.12.0） | `doctor`：0 problems、4 warnings（上記の一時プロジェクト由来）、Framework integrity 12件成功 |
+
+## プラグインの骨格と検証
+
+プラグインの本体は`plugins/koukemo/`にあります。骨格は上流の`aidlc-plugin-create.ts`で作りました。
+
+`aidlc`の実行ファイルはBunで作られており、環境変数`BUN_BE_BUN=1`を付けるとBunとして動きます。
+上流の道具（`.ts`）は、別にBunを入れずにこれで実行できます。
+
+```sh
+AIDLC_HOME=~/.local/share/aidlc/versions/2.12.0
+TOOLS=$AIDLC_HOME/runtime/claude/.claude/tools
+
+# 骨格の作成（作成済み。対象が空でないと拒否される）
+BUN_BE_BUN=1 $AIDLC_HOME/aidlc $TOOLS/aidlc-plugin-create.ts koukemo plugins/koukemo
+
+# 検証
+aidlc engine plugin validate plugins/koukemo
+```
+
+`validate`では、`hooks/compose.ts`がないという警告が1件出ます。`plugin build`が自動で補うため、対応は要りません。
