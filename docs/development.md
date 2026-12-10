@@ -108,5 +108,7 @@ scripts/check-morivyx-bun.sh    # 作り直したものと同梱物の一致、B
 ```
 
 - 依存はMorivyxのロックファイルどおりに入れ（`npm ci`）、`package.json`の`exports`に載っている入口だけを再公開します。入口の一覧は`scripts/lib/morivyx.sh`の`MORIVYX_ENTRANCES`です。
+- `yaml`はまとめず、`node_modules/yaml/`にパッケージのまま同梱します。Morivyxの`yaml-reader.js`が実行時に`yaml`の内部ファイルを解決するためです。
+- 確認でBunにコードを実行させるときは、必ず`--no-install`を付けます。付けないと、Bunの自動インストールがnpmから足りないパッケージを取得して、同梱漏れを見逃します（[ADR-0004の訂正](adr/0004-typescript-ledger-tool.md)）。
 - `scripts/check.sh`は、組み込み後の`.<harness>/tools/koukemo-vendor/`で検査値と権利表示を確かめ、Bunから読めることを確認します。
-- `scripts/check-morivyx-bun.sh`は、固定した版から作り直したファイル・同梱したファイル・`vendor.json`の記録の3つが一致すること、`node_modules`のない場所から同梱したファイルをBunで読んだ結果がNode.jsでの結果と一致することを確かめます。Node.js 26.13.0以上とnpmが要ります。CIでは`morivyx-bun`ジョブで実行します。
+- `scripts/check-morivyx-bun.sh`は、固定した版から作り直したファイル・同梱したファイル・`vendor.json`の記録の3つが一致すること、同梱フォルダだけを写した場所で自動インストールを止めたBunで読んだ結果がNode.jsでの結果と一致すること、同梱した`yaml`がロックファイルどおりであることを確かめます。Node.js 26.13.0以上とnpmが要ります。CIでは`morivyx-bun`ジョブで実行します。

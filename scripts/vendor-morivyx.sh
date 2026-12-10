@@ -19,6 +19,7 @@ rm -rf "$out"
 mkdir -p "$out"
 cp "$work/morivyx-kernel.js" "$out/morivyx-kernel.js"
 write_notices "$work/morivyx" "$out"
+vendor_yaml "$work/morivyx" "$out"
 sha=$(sha256sum "$out/morivyx-kernel.js" | cut -d' ' -f1)
 entrances=$(printf '%s\n' "$MORIVYX_ENTRANCES" | awk 'NF { printf "%s\"%s\"", (n++ ? ", " : ""), $1 }')
 cat > "$out/vendor.json" <<JSON
@@ -26,9 +27,10 @@ cat > "$out/vendor.json" <<JSON
   "morivyxRepository": "$MORIVYX_REPOSITORY",
   "morivyxCommit": "$MORIVYX_COMMIT",
   "yamlVersion": "$(yaml_version "$work/morivyx")",
-  "builtWith": "aidlc $("$AIDLC_EXE" version | awk '{print $2}') (bun $(bun_run -e 'process.stdout.write(process.versions.bun)'))",
+  "builtWith": "aidlc $("$AIDLC_EXE" version | awk '{print $2}') (bun $(bun_exec -e 'process.stdout.write(process.versions.bun)'))",
   "entrances": [$entrances],
-  "bundleSha256": "$sha"
+  "bundleSha256": "$sha",
+  "external": { "yaml": "node_modules/yaml" }
 }
 JSON
 echo "書き出しました: $out"
