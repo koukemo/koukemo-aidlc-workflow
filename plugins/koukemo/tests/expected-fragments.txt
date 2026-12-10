@@ -4,3 +4,6 @@ initialization/state-init	  - koukemo-ledger-manifest
 ideation/intent-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/intent-capture.json
 ideation/intent-capture	  - koukemo-goal-intent-map
 ideation/intent-capture	Ask whether any Goal is a solution (K1.1)
+ideation/scope-definition	aidlc koukemo-ledger propose koukemo/proposals/requests/scope-definition.json
+ideation/scope-definition	  - koukemo-success-criteria
+ideation/scope-definition	Show the success criteria (K1.2)
