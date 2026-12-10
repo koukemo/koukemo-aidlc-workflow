@@ -8,7 +8,7 @@
 // 使うのは同梱した Morivyx kernel の公開入口だけ（ADR-0002・ADR-0004）。
 // CLI: aidlc koukemo-ledger <ensure|init|propose|adopt|status|paths> ...（プラグインのコマンドとして登録）
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import * as kernel from "./koukemo-vendor/morivyx-kernel.js";
@@ -37,7 +37,7 @@ export class LedgerError extends Error {
 
 type Element = Record<string, any>;
 type Actors = { human: string; agent: string };
-type AidlcContext = { intent?: string; stage: string; workUnit: string };
+type AidlcContext = { intent?: string; stage: string; unit?: string; workUnit: string };
 
 type RequestElement =
   | { key: string; type: string; attributes: Record<string, unknown>; lifecycle?: string; method?: string; aidlc?: AidlcContext }
@@ -359,8 +359,8 @@ function assertProposalUnchanged(proposal: any): void {
 export async function adopt(
   ledger: string,
   proposalPath: string,
-  options: { approver?: string; approvedAt?: string } = {},
-): Promise<{ revision: string; approvals: string[]; changeSetId: string }> {
+  options: { approver?: string; approvedAt?: string; rebase?: boolean } = {},
+): Promise<{ revision: string; approvals: string[]; changeSetId: string; rebasedFrom?: string }> {
   const root = resolve(ledger);
   const manifest = await readManifest(root);
   const proposal = await readJson(proposalPath);
@@ -369,10 +369,21 @@ export async function adopt(
   }
   assertProposalUnchanged(proposal);
   const base = await packageReader.readGraphPackage(root);
+  let rebasedFrom: string | undefined;
   if (base.revision.id !== proposal.baseRevision || base.calculatedRootDigest !== proposal.baseRootDigest) {
-    throw new LedgerError("PROPOSAL_STALE", "提案の後に台帳が変わっています。提案を作り直してください。", {
-      proposalBase: proposal.baseRevision, ledgerRevision: base.revision.id,
-    });
+    // 付け替え：承認した要素はそのままに、基にする版だけを今の台帳にする。要素がすべて新規作成で台帳にまだなく、
+    // Schema の固定が同じときだけ行う。関係の参照先などは、この後 Morivyx が今の台帳で検証し直す
+    const existing = new Set(base.elements.map((e: Element) => e.id));
+    const rebasable = options.rebase === true &&
+      proposal.changeSet.schemaLockDigest === base.calculatedSchemaLockDigest &&
+      proposal.changeSet.operations.every((op: { op: string }) => op.op === "create") &&
+      proposal.candidateElements.every((e: Element) => !existing.has(e.id));
+    if (!rebasable) {
+      throw new LedgerError("PROPOSAL_STALE", "提案の後に台帳が変わっています。提案を作り直してください。", {
+        proposalBase: proposal.baseRevision, ledgerRevision: base.revision.id,
+      });
+    }
+    rebasedFrom = proposal.baseRevision;
   }
   const approver = options.approver ?? manifest.actors.human;
   const approvedAt = options.approvedAt ?? now();
@@ -423,7 +434,10 @@ export async function adopt(
   } finally {
     await rm(work, { recursive: true, force: true });
   }
-  return { revision: changeSet.resultingRevision, approvals: approvals.map((a) => a.id), changeSetId: proposal.id };
+  return {
+    revision: changeSet.resultingRevision, approvals: approvals.map((a) => a.id), changeSetId: proposal.id,
+    ...(rebasedFrom ? { rebasedFrom } : {}),
+  };
 }
 
 export async function status(ledger: string) {
@@ -450,7 +464,8 @@ export async function list(ledger: string, options: { type?: string } = {}) {
 }
 
 /** AI-DLC の監査記録にあるゲートの結果。stages はそのゲートが承認・差し戻ししたステージ。 */
-export type GateEvent = { timestamp: string; event: "GATE_APPROVED" | "GATE_REJECTED"; stages: string[] };
+/** unit はそのゲートの単位。空なら、ステージのすべての単位をまとめたゲート。 */
+export type GateEvent = { timestamp: string; event: "GATE_APPROVED" | "GATE_REJECTED"; stages: string[]; unit?: string };
 
 /**
  * 監査記録からゲートの結果を読む（aidlc engine audit history）。GATE_APPROVED は AI-DLC の
@@ -480,10 +495,11 @@ export function readGateEvents(base = projectDir()): GateEvent[] {
       event: row.event,
       stages: [...new Set([row.fields?.Stage, ...String(row.fields?.["Gate Stages"] ?? "").split(",")]
         .map((s) => (s ?? "").trim()).filter(Boolean))],
+      ...(row.fields?.Unit ? { unit: String(row.fields.Unit) } : {}),
     }));
 }
 
-type AdoptOutcome = { proposal: string; stage: string; proposedAt: string };
+type AdoptOutcome = { proposal: string; stage: string; unit?: string; proposedAt: string };
 
 /**
  * 承認されたステージの提案だけを採択する（R2.5）。
@@ -491,7 +507,8 @@ type AdoptOutcome = { proposal: string; stage: string; proposedAt: string };
  * - adoptedWith のある提案は単独では採択しない。そのステージの提案が後にできたら superseded/ へ移す
  * - 提案の後の最初のゲートの結果が承認なら採択して adopted/ へ、差し戻しなら rejected/ へ移す
  * - ゲートの結果がまだなければ、そのまま残す
- * 採択は提案の古い順に行い、失敗した提案（PROPOSAL_STALE など）は残して報告する。
+ * 採択は提案の古い順に行う。台帳が提案の後に進んでいても、要素がすべて新規作成なら基にする版を付け替えて採択する。
+ * 失敗した提案は残して報告する。
  */
 export async function adoptApproved(ledger: string, proposalsDir: string, gateEvents: GateEvent[]) {
   const root = resolve(proposalsDir);
@@ -502,7 +519,10 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
   for (const file of files) {
     const proposal = await readJson(join(root, file));
     if (proposal?.format !== PROPOSAL_FORMAT) continue;
-    proposals.push({ file, proposal, stage: proposal.aidlc?.stage as string, proposedAt: proposal.proposedAt as string });
+    proposals.push({
+      file, proposal, stage: proposal.aidlc?.stage as string, unit: proposal.aidlc?.unit as string | undefined,
+      proposedAt: proposal.proposedAt as string,
+    });
   }
   const move = async (file: string, to: string) => {
     await mkdir(join(root, to), { recursive: true });
@@ -510,24 +530,28 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
   };
   // 監査記録の時刻は秒の単位。同じ秒の記録は提案との前後が分からないので数えない（人の承認が提案と同じ秒に起きることはない）
   const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+  // 最新の提案は「ステージと単位」の組ごとに決める（構築フェーズは単位ごとに提案する）
+  const slot = (stage: string, unit?: string) => `${stage}\u0000${unit ?? ""}`;
   const latest = new Map<string, (typeof proposals)[number]>();
   for (const item of proposals) {
-    const current = latest.get(item.stage);
-    if (!current || Date.parse(item.proposedAt) > Date.parse(current.proposedAt)) latest.set(item.stage, item);
+    const key = slot(item.stage, item.unit);
+    const current = latest.get(key);
+    if (!current || Date.parse(item.proposedAt) > Date.parse(current.proposedAt)) latest.set(key, item);
   }
   const result = {
     adopted: [] as Array<AdoptOutcome & { revision: string; approvedAt: string }>,
     pending: [] as AdoptOutcome[], rejected: [] as AdoptOutcome[], superseded: [] as AdoptOutcome[],
     failed: [] as Array<AdoptOutcome & { error: string }>,
   };
-  const outcome = (item: (typeof proposals)[number]): AdoptOutcome => ({ proposal: item.file, stage: item.stage, proposedAt: item.proposedAt });
+  const outcome = (item: (typeof proposals)[number]): AdoptOutcome =>
+    ({ proposal: item.file, stage: item.stage, ...(item.unit ? { unit: item.unit } : {}), proposedAt: item.proposedAt });
   for (const item of [...proposals].sort((a, b) => Date.parse(a.proposedAt) - Date.parse(b.proposedAt))) {
     if (adoptedIds.has(item.proposal.changeSet?.id)) {
       await move(item.file, "adopted"); // 採択済みで移し損ねたもの
       continue;
     }
-    const carrier = item.proposal.adoptedWith && latest.get(item.proposal.adoptedWith);
-    if (latest.get(item.stage) !== item || (carrier && Date.parse(carrier.proposedAt) > Date.parse(item.proposedAt))) {
+    const carrier = item.proposal.adoptedWith && latest.get(slot(item.proposal.adoptedWith));
+    if (latest.get(slot(item.stage, item.unit)) !== item || (carrier && Date.parse(carrier.proposedAt) > Date.parse(item.proposedAt))) {
       await move(item.file, "superseded");
       result.superseded.push(outcome(item));
       continue;
@@ -537,7 +561,8 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
       continue;
     }
     const gate = gateEvents
-      .filter((e) => e.stages.includes(item.stage) && seconds(e.timestamp) > seconds(item.proposedAt))
+      // 単位のあるゲートは同じ単位の提案だけを、単位のないゲートはステージのすべての単位を承認・差し戻しする
+      .filter((e) => e.stages.includes(item.stage) && (!e.unit || e.unit === item.unit) && seconds(e.timestamp) > seconds(item.proposedAt))
       .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))[0];
     if (!gate) {
       result.pending.push(outcome(item));
@@ -546,15 +571,110 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
       result.rejected.push(outcome(item));
     } else {
       try {
-        const done = await adopt(ledger, join(root, item.file), { approver: manifest.actors.human, approvedAt: new Date(gate.timestamp).toISOString() });
+        const done = await adopt(ledger, join(root, item.file), {
+          approver: manifest.actors.human, approvedAt: new Date(gate.timestamp).toISOString(), rebase: true,
+        });
         await move(item.file, "adopted");
-        result.adopted.push({ ...outcome(item), revision: done.revision, approvedAt: gate.timestamp });
+        result.adopted.push({
+          ...outcome(item), revision: done.revision, approvedAt: gate.timestamp, ...(done.rebasedFrom ? { rebasedFrom: done.rebasedFrom } : {}),
+        });
       } catch (error: any) {
         result.failed.push({ ...outcome(item), error: error?.code ?? String(error) });
       }
     }
   }
   return result;
+}
+
+type SourceManifest = { stage: string; unit: string; version: number; writes: Array<{ path: string; repo?: string }> };
+
+const sha256File = async (path: string) => `sha256:${createHash("sha256").update(await readFile(path)).digest("hex")}`;
+
+async function filesUnder(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await filesUnder(path)));
+    else if (entry.isFile()) out.push(path);
+  }
+  return out;
+}
+
+function gitHead(base: string): string | undefined {
+  const run = Bun.spawnSync(["git", "-C", base, "rev-parse", "HEAD"]);
+  return run.exitCode === 0 ? run.stdout.toString().trim() : undefined;
+}
+
+/**
+ * code-generation の source-manifest.json から、実行と成果物の提案要求を作る（K3.1）。
+ * ファイルの中身は写さず、プロジェクトからの相対パスと SHA-256 だけを残す。
+ * Execution は単位の変更全体を表す Artifact を produces し、ファイルごとの Artifact はそれに derived_from する。
+ */
+export async function executionRequest(
+  manifestPath: string,
+  options: { base?: string; agent: string; outcome?: string; inputs?: string[]; intent?: string; executedAt?: string; maxFiles?: number },
+): Promise<{ request: ProposalRequest; files: number; deleted: string[]; skipped: string[] }> {
+  const base = resolve(options.base ?? projectDir());
+  const manifest: SourceManifest = await readJson(manifestPath);
+  if (manifest?.stage !== "code-generation" || typeof manifest.unit !== "string" || !manifest.unit || !Array.isArray(manifest.writes)) {
+    throw new LedgerError("MANIFEST_INVALID", "source-manifest.json の stage・unit・writes を読めません。");
+  }
+  const deleted: string[] = [];
+  const skipped: string[] = [];
+  const files = new Map<string, string>();
+  for (const write of manifest.writes) {
+    if (write.repo) {
+      skipped.push(`${write.repo}:${write.path}`); // 複数リポジトリの書き込みは、まだ扱わない
+      continue;
+    }
+    const target = resolve(base, write.path);
+    if (target !== base && !target.startsWith(`${base}/`)) throw new LedgerError("MANIFEST_INVALID", `プロジェクトの外のパスです: ${write.path}`);
+    if (!(await exists(target))) {
+      deleted.push(write.path);
+      continue;
+    }
+    for (const file of (await stat(target)).isDirectory() ? await filesUnder(target) : [target]) {
+      files.set(file.slice(base.length + 1), await sha256File(file));
+    }
+  }
+  const max = options.maxFiles ?? 500;
+  if (files.size > max) throw new LedgerError("MANIFEST_TOO_LARGE", `ファイルが ${files.size} 件あり、上限 ${max} を超えます（--max-files で変えられます）。`);
+  const paths = [...files.keys()].sort();
+  const changeDigest = `sha256:${createHash("sha256").update(paths.map((p) => `${p}\t${files.get(p)}\n`).join("")).digest("hex")}`;
+  const head = gitHead(base);
+  const relManifest = resolve(manifestPath).startsWith(`${base}/`) ? resolve(manifestPath).slice(base.length + 1) : manifestPath;
+  const elements: ProposalRequest["elements"] = [
+    {
+      key: "E1", type: "core.execution",
+      attributes: {
+        actor: options.agent, executedAt: options.executedAt ?? now(), outcome: options.outcome ?? "succeeded",
+        idempotencyKey: `code-generation:${manifest.unit}:${changeDigest}`,
+        inputs: [...(options.inputs ?? []), relManifest],
+      },
+    },
+    {
+      key: "A0", type: "core.artifact",
+      attributes: {
+        artifactKind: "source-change", uri: relManifest, digest: changeDigest,
+        ...(head ? { externalVersion: `git:${head}` } : {}),
+      },
+    },
+    { relation: "produces", source: "E1", target: "A0" },
+  ];
+  paths.forEach((path, index) => {
+    elements.push(
+      { key: `A${index + 1}`, type: "core.artifact", attributes: { artifactKind: "source-file", uri: path, digest: files.get(path)! } },
+      { relation: "derived_from", source: `A${index + 1}`, target: "A0" },
+    );
+  });
+  return {
+    request: {
+      format: PROPOSAL_REQUEST_FORMAT,
+      aidlc: { ...(options.intent ? { intent: options.intent } : {}), stage: "code-generation", unit: manifest.unit, workUnit: "K3.1" },
+      elements,
+    },
+    files: paths.length, deleted, skipped,
+  };
 }
 
 /** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
@@ -603,6 +723,8 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   status  [--ledger <dir>]                                              台帳の状態
   list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
   adopt-approved [--ledger <dir>] [--proposals <dir>]                   承認されたステージの提案だけを採択する
+  record-execution --manifest <source-manifest.json> [--outcome <o>] [--inputs <a,b>] [--intent <name>] [--max-files <n>]
+          code-generation の単位の実行と成果物を提案する（要求は proposals/requests/code-generation-<unit>.json）
   paths                                                                 既定の場所
 既定の場所: <project>/koukemo/ledger と <project>/koukemo/proposals（<project> は AIDLC_PROJECT_DIR か現在のフォルダ）
 相対パスは <project> から解決する`;
@@ -646,6 +768,22 @@ export async function main(argv: string[]): Promise<number> {
     result = await adopt(ledger, positional[0], { approver: flags.get("approver") });
   } else if (command === "status" && positional.length === 0) {
     result = await status(ledger);
+  } else if (command === "record-execution" && positional.length === 0 && flags.get("manifest")) {
+    const manifest = await readManifest(ledger);
+    const proposalsDir = flags.get("proposals") ?? defaults.proposals;
+    const built = await executionRequest(fromProject(flags.get("manifest")!), {
+      agent: manifest.actors.agent, outcome: flags.get("outcome"), intent: flags.get("intent"),
+      inputs: flags.get("inputs")?.split(",").map((s) => s.trim()).filter(Boolean),
+      maxFiles: flags.get("max-files") ? Number(flags.get("max-files")) : undefined,
+    });
+    const requestPath = join(proposalsDir, "requests", `code-generation-${built.request.aidlc.unit}.json`);
+    await mkdir(dirname(requestPath), { recursive: true });
+    await writeFile(requestPath, `${JSON.stringify(built.request, null, 2)}\n`);
+    const { path, proposal } = await propose(ledger, built.request, proposalsDir);
+    result = {
+      request: requestPath, proposal: path, unit: built.request.aidlc.unit, files: built.files, deleted: built.deleted, skipped: built.skipped,
+      changeDigest: (proposal.candidateElements.find((e: Element) => e.type === "core.artifact")?.attributes as any)?.digest,
+    };
   } else if (command === "adopt-approved" && positional.length === 0) {
     result = await adoptApproved(ledger, flags.get("proposals") ?? defaults.proposals, readGateEvents());
   } else if (command === "list" && positional.length === 0) {
