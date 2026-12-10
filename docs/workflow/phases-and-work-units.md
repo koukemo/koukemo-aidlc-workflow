@@ -229,6 +229,10 @@ K4.2は、プロダクトの目標と判断を見直すためのもので、目�
 - 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です。上流の初期化・`intent-capture`・`scope-definition`・`approval-handoff`・`requirements-analysis`・`units-generation`・`code-generation`・`build-and-test`・`feedback-optimization`と、本プロジェクトの新ステージを含めます（構成はフェーズ1で検証して確定）。
 - 上流の他のスコープ（`feature`、`bugfix`など）で動かすときも、追記とセンサーは対象ステージが走れば働きます。新ステージは`koukemo-personal`にだけ属します。
 
+### 台帳を書く道具
+
+- 提案の書き込み・検証・採択とセンサーの点検は、プラグインの`tools/`に置くTypeScriptの道具から、MorivyxのNode.js中核`@morivyx/kernel`の公開入口を呼んで行う（[ADR-0004](../adr/0004-typescript-ledger-tool.md)）。
+
 ### 名前
 
 - プラグイン名は`koukemo`です。上流の規則により、成果物・ステージ・エージェント・スコープは`koukemo-`で始め、センサーの定義ファイルは`aidlc-koukemo-<名前>.md`とします。
@@ -236,6 +240,5 @@ K4.2は、プロダクトの目標と判断を見直すためのもので、目�
 
 ### 未確定の事項
 
-- 台帳を書き込む道具をAI-DLCのツール（TypeScript）から呼ぶか、MorivyxのPython中核を子プロセスで呼ぶか（ロードマップのR2.2で決める）。
 - K3.3の点検をゲートを止める判定にするか。
 - 上流の`when:`による条件付き実行が実装されたら、K3.4を`when:`へ移すか。

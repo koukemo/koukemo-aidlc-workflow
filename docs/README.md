@@ -23,3 +23,4 @@ description: koukemo-aidlc-workflowの文書一覧。
 - [ADR-0001: フォークせずプラグインとして作る](adr/0001-plugin-over-fork.md)
 - [ADR-0002: 台帳へは提案だけを書き、承認ゲートで採択する](adr/0002-morivyx-proposals-only.md)
 - [ADR-0003: ライセンスと名前](adr/0003-license-and-naming.md)
+- [ADR-0004: 台帳はTypeScriptの道具からMorivyxのNode.js中核を呼んで書く](adr/0004-typescript-ledger-tool.md)
