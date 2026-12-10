@@ -66,3 +66,23 @@ aidlc engine plugin validate plugins/koukemo
 ```
 
 `validate`では、`hooks/compose.ts`がないという警告が1件出ます。`plugin build`が自動で補うため、対応は要りません。
+
+## まとめて検査する
+
+`scripts/check.sh`で、上流の道具による検査を一度に行います。CIでも同じスクリプトを使います。
+
+```sh
+scripts/check.sh
+```
+
+| 段階 | 内容 | 合格の条件 |
+| --- | --- | --- |
+| 1 | `aidlc-plugin-validate.ts` | エラー0件 |
+| 2 | `aidlc-plugin-test.ts`（使い捨てのプロジェクト） | `CLEAN`、落とされた追加0件、2回目の組み込みで結果が同じ |
+| 3 | `aidlc-plugin-build.ts`（claude） | `COMPLETE` |
+| 4 | build出力の`hooks/compose.ts`を使い捨てのプロジェクトで実行 | `koukemo-personal`で`EXECUTE`になるステージが`plugins/koukemo/tests/expected-koukemo-personal.txt`と一致 |
+| 5 | 組み込み後の`aidlc doctor --offline` | `0 problems` |
+
+- `aidlc`の場所は`~/.local/share/aidlc/active-executable`から求めます。別の場所の`aidlc`を使う場合は`AIDLC_EXE`に実行ファイル本体のパスを渡します。
+- 使い捨てのプロジェクトは一時フォルダに作り、終了時に消します。
+- スコープの所属を変えたときは、期待値のファイルも同じ変更で更新します。

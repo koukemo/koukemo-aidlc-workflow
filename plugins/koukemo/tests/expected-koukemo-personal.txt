@@ -1,0 +1,15 @@
+workspace-scaffold
+workspace-detection
+state-init
+intent-capture
+scope-definition
+approval-handoff
+reverse-engineering
+requirements-analysis
+units-generation
+delivery-planning
+functional-design
+code-generation
+build-and-test
+observability-setup
+feedback-optimization
