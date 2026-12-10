@@ -124,6 +124,7 @@ aidlc koukemo-ledger ensure                     # 台帳がなければ作り、
 aidlc koukemo-ledger propose <要求.json>        # 提案ファイルを書く。台帳は変えない
 aidlc koukemo-ledger adopt <提案.json>          # 承認した提案を採択する
 aidlc koukemo-ledger status
+aidlc koukemo-ledger list --type core.goal         # 台帳の要素（関係を除く）。承認済みのGoalのstable IDを引く
 aidlc koukemo-ledger paths                      # 既定の場所
 ```
 
@@ -147,6 +148,7 @@ run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name 
 - `extends`（要求ファイルからの相対パスの配列）で、先に書いた要求を取り込めます。取り込んだ要素は先に並び、元の要求のAI-DLCの文脈を保ちます。この要求からも、それらの`key`を参照できます。循環は誤りになります。
 - `requires`（`{ "type", "relation" }`の配列）は完了の条件です。取り込んだものを含め、`type`の要素がすべて`relation`の起点になっていなければ、`REQUEST_INCOMPLETE`で止まります。
 - 追記の本文に載せた要求の例（`koukemo.ledger-proposal-request/0.1`を含む`json`のコードブロック）は、単体試験がすべて取り出し、本文どおり`requests/<ステージ>.json`に置いて、提案・採択できることを確かめます。
+- `koukemo-personal`の実行順の制約（左が右より先）は`plugins/koukemo/tests/expected-order.txt`に書き、段階4で照合します。
 - 組み込み後のステージ本文に入っているべき文言は`plugins/koukemo/tests/expected-fragments.txt`に書き、`scripts/check.sh`の段階4cで照合します。
 - 失敗したときは、台帳を変えず、一時領域も残しません。主な失敗：`PROPOSAL_INVALID`（Schemaに合わない）、`PROPOSAL_STALE`（提案後に台帳が進んだ）、`PROPOSAL_TAMPERED`（提案ファイルが検証後に変更された）。
 - 試験は`plugins/koukemo/tests/ledger.test.ts`です。`scripts/check.sh`の段階0で、自動インストールなしで実行します。段階4cでは、`aidlc engine plugin sync`で導入したプロジェクトで、`state-init`への追記を確かめ、`aidlc koukemo-ledger ensure`で既定の場所に台帳を作成・再利用できることを確かめます。手元のClaude Code・Codexのプラグイン設定は読みません（存在しない一覧を`AIDLC_CLAUDE_PLUGIN_REGISTRY`・`AIDLC_CODEX_CONFIG`に渡し、build出力を`AIDLC_PLUGIN_ROOT`で渡します）。

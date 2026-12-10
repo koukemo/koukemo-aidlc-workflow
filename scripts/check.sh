@@ -13,6 +13,7 @@ repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 plugin="$repo/plugins/koukemo"
 expected="$plugin/tests/expected-koukemo-personal.txt"
 fragments="$plugin/tests/expected-fragments.txt"
+order="$plugin/tests/expected-order.txt"
 harnesses=${HARNESSES:-"claude codex"}
 data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}/aidlc
 
@@ -67,7 +68,7 @@ check_harness() {
     BUN_BE_BUN=1 "$AIDLC_EXE" "$dir/build/hooks/compose.ts" </dev/null >/dev/null)
   grid="$dir/compose-project/.$harness/tools/data/scope-grid.json"
   bun_exec -e '
-    const [grid, expected, harness] = process.argv.slice(1);
+    const [grid, expected, harness, orderFile] = process.argv.slice(1);
     const stages = JSON.parse(require("fs").readFileSync(grid, "utf8"))["koukemo-personal"]?.stages;
     if (!stages) { console.error(`NG: scope-grid に koukemo-personal がありません（${harness}）`); process.exit(1); }
     const actual = Object.keys(stages).filter((s) => stages[s] === "EXECUTE").sort();
@@ -79,7 +80,17 @@ check_harness() {
       process.exit(1);
     }
     console.log(`OK: koukemo-personal の EXECUTE は期待どおり ${actual.length} 件（${harness}）`);
-  ' "$grid" "$expected" "$harness"
+    // 実行順（scope-grid の並び）で、組の左が右より先に来ること
+    const order = Object.keys(stages).filter((s) => stages[s] === "EXECUTE");
+    const pairs = require("fs").readFileSync(orderFile, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(" "));
+    for (const [before, after] of pairs) {
+      if (!(order.indexOf(before) >= 0 && order.indexOf(before) < order.indexOf(after))) {
+        console.error(`NG: ${before} が ${after} より先に来ません（${harness}）`, order);
+        process.exit(1);
+      }
+    }
+    console.log(`OK: 実行順の制約 ${pairs.length} 件を満たします（${harness}）`);
+  ' "$grid" "$expected" "$harness" "$order"
 
   step "4b. 同梱した Morivyx kernel（$harness・組み込み後）"
   vendor="$dir/compose-project/.$harness/tools/koukemo-vendor"

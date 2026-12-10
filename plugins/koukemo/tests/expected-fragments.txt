@@ -10,3 +10,5 @@ ideation/scope-definition	Show the success criteria (K1.2)
 ideation/approval-handoff	aidlc koukemo-ledger propose koukemo/proposals/requests/approval-handoff.json
 ideation/approval-handoff	  - koukemo-go-decision
 ideation/approval-handoff	Present the go decision (K1.3)
+inception/koukemo-decision-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/koukemo-decision-capture.json
+inception/koukemo-decision-capture	aidlc koukemo-ledger list --type core.goal

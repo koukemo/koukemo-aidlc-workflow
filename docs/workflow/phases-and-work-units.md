@@ -135,12 +135,15 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | ドメイン設計・契約設計・単位分割の中で下した判断を、ADRに相当する形で拾い上げる |
-| 実現方法 | 新ステージ：`koukemo-decision-capture`（`units-generation`の後） |
-| 入力 | `domain-design`、`contract-design`、`units-generation`の成果物（あれば） |
+| 実現方法 | 新ステージ：`koukemo-decision-capture`（開始フェーズの最後。`units-generation`・`delivery-planning`の後、構築フェーズの前） |
+| 位置の理由 | 上流は、プラグインの新しいステージを同じフェーズの既存ステージより前に置けない（新しいステージはフェーズの最後に並ぶ。上流のRFC #1100）。`delivery-planning`に`requires_stage`を足すと、組み込みで落とされる。そのため、計画の後に置き、計画（`bolt-plan`）も入力にする |
+| 入力 | `requirements`、`unit-of-work`（必須）。あれば`decisions`（`domain-design`）、`contract-summary`、`bolt-plan`、`koukemo-go-decision`。承認済みのGoalは`aidlc koukemo-ledger list --type core.goal`で引く |
 | 成果物 | `koukemo-decision-log`（判断ごとに、問い、選んだ案、退けた案、根拠、影響、見直す条件） |
-| 台帳への提案 | Decision, Option, 根拠となるKnowledgeまたは外部資料の参照 |
+| 台帳への提案 | Decision, Option, `considers`・`selects`、根拠のArtifact（文書）またはKnowledge（事実）と`supported_by`、承認済みのGoalへの`addresses`。要求は`koukemo/proposals/requests/koukemo-decision-capture.json` |
 | レビュー | 上流の`aidlc-architecture-reviewer-agent`による助言型レビュー |
-| 人の判断 | 記録する判断の取捨。小さすぎる判断は記録しない |
+| 人の判断 | 記録する判断の取捨。候補ごとに「記録する／しない」を質問ファイルで選んでもらう。小さすぎる判断は候補にしない |
+| 完了の条件 | 記録する判断がすべて案を選んでいる（`requires`） |
+| 実装 | `stages/inception/koukemo-decision-capture.md`、テンプレート`memory/templates/koukemo-decision-log.md` |
 
 ### K2.3 計画と判断の接続
 
@@ -236,10 +239,10 @@ K4.2は、プロダクトの目標と判断を見直すためのもので、目�
 
 ### スコープ
 
-- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です（深さはStandard）。次の上流15ステージと、本プロジェクトの新ステージを含めます。上流ステージは`contributions/`の`adds.scopes`で所属させます。
+- 独自スコープ`koukemo-personal`は、個人開発向けの軽い進め方です（深さはStandard）。次の上流15ステージと、本プロジェクトの新ステージ`koukemo-decision-capture`（開始フェーズの最後）を含めます。上流ステージは`contributions/`の`adds.scopes`で所属させます。
   - 初期化：`workspace-scaffold` `workspace-detection` `state-init`
   - 構想：`intent-capture` `scope-definition` `approval-handoff`
-  - 開始：`reverse-engineering`（既存のコードがある場合だけ） `requirements-analysis` `units-generation` `delivery-planning`
+  - 開始：`reverse-engineering`（既存のコードがある場合だけ） `requirements-analysis` `units-generation` `delivery-planning` `koukemo-decision-capture`
   - 構築：`functional-design` `code-generation` `build-and-test`
   - 運用：`observability-setup` `feedback-optimization`
 - 市場調査、チーム編成、モックアップ、NFR・インフラ設計、デプロイ系のステージは含めません。個人開発では必要になることが少なく、作業単位もこれらに依存しないためです。
