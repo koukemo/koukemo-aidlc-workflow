@@ -139,6 +139,7 @@ aidlc koukemo-ledger list --type core.goal         # 台帳の要素（関係を
 aidlc koukemo-ledger adopt-approved             # ゲートで承認されたステージの提案だけを採択する
 aidlc koukemo-ledger record-execution --manifest <source-manifest.json>   # 単位の実行と成果物を提案する（K3.1）
 aidlc koukemo-ledger trace                      # たどれない判定基準・成果物・要求・計画・観測を挙げる（K3.3、助言）
+aidlc koukemo-ledger seeds                      # 採択を待っている学び（次のintentの種、R4.3）
 aidlc koukemo-ledger paths                      # 既定の場所
 ```
 
@@ -167,6 +168,8 @@ run plugins/koukemo/tools/koukemo-ledger.ts init --ledger <台帳> --human-name 
 - `requires`（`{ "type", "relation" }`の配列）は完了の条件です。取り込んだものを含め、`type`の要素がすべて`relation`の起点になっていなければ、`REQUEST_INCOMPLETE`で止まります。
 - 追記の本文に載せた要求の例（`koukemo.ledger-proposal-request/0.1`を含む`json`のコードブロック）は、単体試験がすべて取り出し、本文どおり`requests/<ステージ>.json`に置いて、提案・採択できることを確かめます。構想フェーズより後のステージの例は、構想の提案と単位`u1`の実行の記録を採択した台帳に対して試します。
 - `trace`は、採択済みの要素と、まだ採択していない最新の提案（`adoptedWith`のものを除く）を合わせて、検証（`against`）のない判定基準、検証（`evaluates`）のない`source-change`の成果物、判定基準のないGoal、Goalへの`derived_from`のない要求（`artifactKind: requirement`）、Goalへの`pursues`のない計画、`observes`のない観測を挙げます。台帳に既にある要素は、提案の側から数えません。センサー`aidlc-koukemo-trace`（`build-and-test`のゲートで助言）も同じ点検を使い、台帳がなければ終了コード127で点検を見送ります。
+- `seeds`は、採択を待っている学びの振り返りの提案と、その学び（`recommendedChange`が`Seed:`で始まるものが次の意図の種）を示します。次のintentの`intent-capture`は、要求`koukemo-learning-review.json`を`extends`で取り込みます（[ADR-0006](adr/0006-learnings-adopted-with-next-intent.md)）。
+- 段階4eでは、2つのintentを作り、前のintentの学びが次のintentの構想の承認で採択されることを、本物の監査記録で確かめます。
 - 段階4dでは、本物の監査記録に試験のためだけに`GATE_REJECTED`・`GATE_APPROVED`を書き、差し戻した提案が台帳に入らず、承認した提案だけが入ることを確かめます。
 - `koukemo-personal`の実行順の制約（左が右より先）は`plugins/koukemo/tests/expected-order.txt`に書き、段階4で照合します。
 - 組み込み後のステージ本文に入っているべき文言は`plugins/koukemo/tests/expected-fragments.txt`に書き、`scripts/check.sh`の段階4cで照合します。

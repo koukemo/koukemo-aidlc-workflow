@@ -3,7 +3,7 @@
 #   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
-#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  5. doctor
+#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4e. 学びから次の intent へ  5. doctor
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
 #           AIDLC_EXE  aidlc の実行ファイル本体（既定: ~/.local/share/aidlc/active-executable の指す先）
@@ -178,6 +178,34 @@ check_harness() {
   traced=$(in_sync koukemo-ledger trace)
   printf '%s\n' "$traced" | grep -q '"pass": false' && printf '%s\n' "$traced" | grep -q 'code-generation:u1-check/A0' || { echo "NG: 追跡の点検が検証のない成果物を挙げません（$harness）" >&2; printf '%s\n' "$traced" >&2; exit 1; }
   echo "OK: 追跡の点検が検証のない成果物を挙げます（$harness）"
+
+  step "4e. 学びから次の intent へ（$harness・本物の監査記録・R4.3）"
+  # 前の intent の最後のゲート（学びの振り返り）は、次の intent の監査記録からは見えない。
+  # 学びは adoptedWith で待ち、次の intent の構想の提案に extends で取り込まれて、その承認で採択される（ADR-0006）
+  req="$sync_dir/koukemo/proposals/requests"
+  printf '%s\n' '{"format":"koukemo.ledger-proposal-request/0.1","aidlc":{"stage":"koukemo-learning-review","workUnit":"K4.2"},"adoptedWith":"approval-handoff","elements":[{"key":"L1","type":"core.learning","attributes":{"insight":"visitors asked for booking","confidence":"medium","recommendedChange":"Seed: visitors can book a slot"}},{"relation":"supported_by","source":"L1","target":"code-generation:u1-check/A0"}]}' > "$req/koukemo-learning-review.json"
+  sleep 1; in_sync koukemo-ledger propose koukemo/proposals/requests/koukemo-learning-review.json >/dev/null
+  sleep 1; gate GATE_APPROVED koukemo-learning-review
+  learning_count() { in_sync koukemo-ledger list --type core.learning | grep -c '"type": "core.learning"' || true; }
+  in_sync koukemo-ledger adopt-approved | grep -q '"stage": "koukemo-learning-review"' || { echo "NG: 学びの提案が待ちになりません（$harness）" >&2; exit 1; }
+  [ "$(learning_count)" -eq 0 ] || { echo "NG: 学びが単独で採択されました（$harness）" >&2; exit 1; }
+  in_sync engine intent create --scope feature --label next --arguments 'next intent from learnings' >/dev/null
+  # ADR-0006 の前提：選んでいる intent の監査記録には、前の intent のゲートがない（上流が変われば見直す）
+  in_sync engine audit history --event GATE_APPROVED --project-dir "$sync_dir" | grep -q 'koukemo-learning-review' \
+    && { echo "NG: 次の intent から前の intent のゲートが見えます。ADR-0006 を見直してください（$harness）" >&2; exit 1; }
+  seeds=$(in_sync koukemo-ledger seeds)
+  printf '%s\n' "$seeds" | grep -q '"pending": true' && printf '%s\n' "$seeds" | grep -q 'Seed: visitors can book a slot' \
+    || { echo "NG: 次の intent で学びの種が見えません（$harness）" >&2; printf '%s\n' "$seeds" >&2; exit 1; }
+  printf '%s\n' '{"format":"koukemo.ledger-proposal-request/0.1","aidlc":{"stage":"intent-capture","workUnit":"K1.1"},"adoptedWith":"approval-handoff","extends":["koukemo-learning-review.json"],"elements":[{"key":"G1","type":"core.goal","attributes":{"statement":"visitors can book a slot","beneficiaries":["visitors"],"scope":"booking"}},{"key":"I1","type":"core.intent","attributes":{"motivation":"from the learning","priority":"must"}},{"relation":"interprets","source":"I1","target":"G1"},{"relation":"triggers","source":"L1","target":"G1"}]}' > "$req/intent-capture.json"
+  printf '%s\n' '{"format":"koukemo.ledger-proposal-request/0.1","aidlc":{"stage":"approval-handoff","workUnit":"K1.3"},"extends":["intent-capture.json"],"elements":[]}' > "$req/approval-handoff.json"
+  sleep 1; in_sync koukemo-ledger propose koukemo/proposals/requests/approval-handoff.json >/dev/null
+  sleep 1; gate GATE_APPROVED approval-handoff
+  adopted=$(in_sync koukemo-ledger adopt-approved)
+  printf '%s\n' "$adopted" | bun_exec -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); if (!r.adopted.some((a) => a.stage === "approval-handoff") || !r.superseded.some((a) => a.stage === "koukemo-learning-review")) process.exit(1);' \
+    || { echo "NG: 次の intent の承認で学びを採択しません（$harness）" >&2; printf '%s\n' "$adopted" >&2; exit 1; }
+  [ "$(learning_count)" -eq 1 ] || { echo "NG: 学びが台帳にありません（$harness）" >&2; exit 1; }
+  in_sync koukemo-ledger seeds | grep -q '"pending": false' || { echo "NG: 採択後も学びが待ちのままです（$harness）" >&2; exit 1; }
+  echo "OK: 前の intent の学びを、次の intent の構想の承認で一緒に採択します（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

@@ -24,7 +24,7 @@ AI-DLCは、ゲートの結果を監査記録（audit）に`GATE_APPROVED`・`GA
   - 監査記録の時刻は秒の単位なので、提案と同じ秒の記録は数えない。
 - 要求に`adoptedWith: <ステージ>`があれば、その提案は単独では採択しない。指定したステージの提案ができたら`superseded/`に移す。K1.1・K1.2は`approval-handoff`を指定し、構想フェーズの要素はK1.3のまとめた提案で一度だけ採択する。
 - `adopt-approved`は、`state-init`（再開時）と`koukemo-decision-capture`の始めに呼ぶ。人が手で呼んでもよい。
-  - （追記）その後の作業単位の実装で、`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに広げた。ゲートのない最後のステージ`koukemo-learning-review`の提案は、次のintentの`state-init`で採択される。
+  - （追記）その後の作業単位の実装で、`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに広げた。ゲートのない最後のステージ`koukemo-learning-review`の提案は、次のintentの構想の提案と一緒に採択する（[ADR-0006](0006-learnings-adopted-with-next-intent.md)）。
 
 ## 検討した選択肢
 

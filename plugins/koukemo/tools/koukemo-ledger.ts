@@ -20,6 +20,7 @@ export const LEDGER_MANIFEST = "koukemo-ledger.json";
 export const PROPOSAL_REQUEST_FORMAT = "koukemo.ledger-proposal-request/0.1";
 export const PROPOSAL_FORMAT = "koukemo.ledger-proposal/0.1";
 export const AIDLC_EXTENSION = "koukemo.dev/aidlc";
+const LEARNING_STAGE = "koukemo-learning-review";
 
 // Morivyx の docs/schema/morivyx-core-0-2.md に記載された Core 0.2 の Schema 内容の digest。
 // 書き出した台帳を validatePackage で検証するため、値が違えば初期化は失敗する。
@@ -802,6 +803,34 @@ export async function traceReport(ledger: string, proposalsDir: string) {
   };
 }
 
+/**
+ * 採択を待っている学びの振り返り（K4.2）の提案を示す（R4.3）。学びの提案は adoptedWith で次の intent の構想の
+ * 提案に取り込まれて採択されるので、次の intent-capture がこれを読み、要求を extends で取り込み、種を質問にする。
+ * 前の intent の監査記録は、選んでいる intent からは読めないため（ADR-0006）。
+ */
+export async function pendingLearnings(proposalsDir: string) {
+  const root = resolve(proposalsDir);
+  let latest: any;
+  let file: string | undefined;
+  if (await exists(root)) {
+    for (const name of (await readdir(root)).filter((f) => f.endsWith(".json")).sort()) {
+      const proposal = await readJson(join(root, name));
+      if (proposal?.format !== PROPOSAL_FORMAT || proposal.aidlc?.stage !== LEARNING_STAGE) continue;
+      if (!latest || Date.parse(proposal.proposedAt) > Date.parse(latest.proposedAt)) [latest, file] = [proposal, name];
+    }
+  }
+  const request = join(root, "requests", `${LEARNING_STAGE}.json`);
+  if (!latest) return { pending: false, learnings: [] };
+  const learnings = (latest.candidateElements ?? [])
+    .filter((e: Element) => e.kind === "entity" && e.type === "core.learning")
+    .map((e: Element) => ({ key: e.extensions?.[AIDLC_EXTENSION]?.key, ...(e.attributes as any) }));
+  return {
+    pending: true, proposal: file, proposedAt: latest.proposedAt, intent: latest.aidlc?.intent,
+    request: (await exists(request)) ? `${LEARNING_STAGE}.json` : null, learnings,
+  };
+}
+
+
 /** 既定の場所。AI-DLC のコマンドとして動くときは AIDLC_PROJECT_DIR がプロジェクトの直下を指す。 */
 export function projectDir(): string {
   return resolve(process.env.AIDLC_PROJECT_DIR ?? process.cwd());
@@ -848,6 +877,7 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   status  [--ledger <dir>]                                              台帳の状態
   list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
   trace   [--ledger <dir>] [--proposals <dir>]                          追跡の点検（検証のない判定基準など）
+  seeds   [--proposals <dir>]                                           採択を待っている学び（次の intent の種）
   adopt-approved [--ledger <dir>] [--proposals <dir>]                   承認されたステージの提案だけを採択する
   record-execution --manifest <source-manifest.json> [--outcome <o>] [--inputs <a,b>] [--intent <name>] [--max-files <n>]
           code-generation の単位の実行と成果物を提案する（要求は proposals/requests/code-generation-<unit>.json）
@@ -914,6 +944,8 @@ export async function main(argv: string[]): Promise<number> {
     result = await adoptApproved(ledger, flags.get("proposals") ?? defaults.proposals, readGateEvents());
   } else if (command === "trace" && positional.length === 0) {
     result = await traceReport(ledger, flags.get("proposals") ?? defaults.proposals);
+  } else if (command === "seeds" && positional.length === 0) {
+    result = await pendingLearnings(flags.get("proposals") ?? defaults.proposals);
   } else if (command === "list" && positional.length === 0) {
     result = await list(ledger, { type: flags.get("type") });
   } else if (command === "paths" && positional.length === 0) {
