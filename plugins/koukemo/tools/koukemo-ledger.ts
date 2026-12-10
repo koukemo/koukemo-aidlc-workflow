@@ -739,6 +739,7 @@ export async function executionRequest(
  * - 判定基準（has_criterion）のない Goal
  * - Goal へつながらない（derived_from）要求（artifactKind: requirement、K2.1）
  * - Goal を追わない（pursues）計画（K2.3）
+ * - 対象（observes）のない観測（K4.1）
  */
 export async function traceReport(ledger: string, proposalsDir: string) {
   const base = await packageReader.readGraphPackage(ledger);
@@ -759,7 +760,7 @@ export async function traceReport(ledger: string, proposalsDir: string) {
   const label = (e: Element) => {
     const context = e.extensions?.[AIDLC_EXTENSION];
     const ref = context?.key ? `${context.stage}${context.unit ? `:${context.unit}` : ""}/${context.key}` : e.id;
-    const text = (e.attributes as any)?.statement ?? (e.attributes as any)?.evaluationRule ?? (e.attributes as any)?.uri ?? (e.attributes as any)?.actions ?? "";
+    const text = (e.attributes as any)?.statement ?? (e.attributes as any)?.evaluationRule ?? (e.attributes as any)?.uri ?? (e.attributes as any)?.actions ?? (e.attributes as any)?.value ?? "";
     return { id: e.id, ref, text: String(text).slice(0, 120) };
   };
   // 関係の行き先・起点の集合。採択済みだけのものと、提案中を含むものを分ける
@@ -783,18 +784,20 @@ export async function traceReport(ledger: string, proposalsDir: string) {
   const goals = check(entities("core.goal"), "has_criterion", "source");
   const requirements = check(entities("core.artifact", (e) => (e.attributes as any)?.artifactKind === "requirement"), "derived_from", "source", "core.goal");
   const plans = check(entities("core.plan"), "pursues", "source", "core.goal");
+  const observations = check(entities("core.observation"), "observes", "source");
   const findings = [
     ...criteria.missing.map((e) => `判定基準 ${e.ref} に検証がありません: ${e.text}`),
     ...changes.missing.map((e) => `単位の変更 ${e.ref} を確かめた検証がありません: ${e.text}`),
     ...goals.missing.map((e) => `Goal ${e.ref} に判定基準がありません: ${e.text}`),
     ...requirements.missing.map((e) => `要求 ${e.ref} がどの Goal にもつながりません（理由は koukemo-requirement-goal-links を確かめる）: ${e.text}`),
     ...plans.missing.map((e) => `計画 ${e.ref} が追う Goal がありません: ${e.text}`),
+    ...observations.missing.map((e) => `観測 ${e.ref} に対象（observes）がありません: ${e.text}`),
   ];
   return {
     pass: findings.length === 0, findings, findings_count: findings.length,
     criteria_without_verification: criteria.missing, artifacts_without_verification: changes.missing, goals_without_criteria: goals.missing,
-    requirements_without_goal: requirements.missing, plans_without_goal: plans.missing,
-    satisfied_only_by_proposals: [criteria, changes, goals, requirements, plans].flatMap((c) => c.onlyProposed),
+    requirements_without_goal: requirements.missing, plans_without_goal: plans.missing, observations_without_subject: observations.missing,
+    satisfied_only_by_proposals: [criteria, changes, goals, requirements, plans, observations].flatMap((c) => c.onlyProposed),
     counted: { approved: approved.length, proposed: proposed.length, proposals: latest.size },
   };
 }

@@ -193,7 +193,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 成果物から、計画・判断・目標までたどれるかを機械的に点検する |
 | 実現方法 | センサー：`aidlc-koukemo-trace`（`build-and-test`へ`adds.sensors`で結ぶ。`code-generation`の時点では検証がまだないため結ばない）。同じ点検を`aidlc koukemo-ledger trace`でも呼べる |
-| 判定 | 検証のない判定基準・成果物（`source-change`）、判定基準のないGoal、Goalへつながらない要求（K2.1）、Goalを追わない計画（K2.3）を助言として出す。採択済みの要素に、まだ採択していない最新の提案を合わせて調べ、提案中の要素でだけ満たしているものは`satisfied_only_by_proposals`で分ける。台帳がなければ終了コード127（点検しない）。ゲートを止めるかは段階的に決める（初めは助言のみ） |
+| 判定 | 検証のない判定基準・成果物（`source-change`）、判定基準のないGoal、Goalへつながらない要求（K2.1）、Goalを追わない計画（K2.3）、対象のない観測（K4.1）を助言として出す。採択済みの要素に、まだ採択していない最新の提案を合わせて調べ、提案中の要素でだけ満たしているものは`satisfied_only_by_proposals`で分ける。台帳がなければ終了コード127（点検しない）。ゲートを止めるかは段階的に決める（初めは助言のみ） |
 
 ### K3.4 公開前の点検
 
@@ -215,9 +215,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | 運用で観測した結果を、真理ではなく証拠として残す |
-| 実現方法 | 追記：`observability-setup`、`feedback-optimization`、`incident-response` |
-| 成果物 | `koukemo-observation-record`（観測対象、方法、主体、観測時刻と記録時刻） |
-| 台帳への提案 | Observation, 対応するCriterionとの関係 |
+| 実現方法 | 追記：`observability-setup`（手順1の前に`adopt-approved`、手順4の前に観測の計画、手順5の前に報告）と`feedback-optimization`（手順1の前に`adopt-approved`、手順4の前に観測の記録と提案、手順5の前に報告） |
+| 対象にしないステージ | `incident-response`。上流では手順書・計画・連絡体制を作るだけで、観測値を出さないため。`koukemo-personal`にも含めない |
+| 成果物 | `koukemo-observation-plan`（運用でしか確かめられない判定基準と、それを観測する信号・閾値・見る人）、`koukemo-observation-record`（観測ごとの対象・方法・主体・観測時刻・値と、判定基準ごとの判定） |
+| 台帳への提案 | `core.observation`（`method`に主体を含める、`observedAt`は観測した時刻、`value`は読んだ値）と、成果物への`observes`。判定基準を判断する観測は、`core.verification`を通して`against`（判定基準）・`evaluates`（単位の変更かGoal）・`produces`（観測）でつなぐ。Core 0.2に観測から判定基準への直接の関係はなく、観測（証拠）と判定（評価）を分けるため。記録した時刻は提案の時刻として道具が残す |
+| 完了の条件 | 観測の計画にある判定基準ごとに、判定（`Unverified`を含む）と根拠の観測がある。対象のない観測はK3.3の点検が助言として挙げる |
 
 ### K4.2 学びの振り返り
 
