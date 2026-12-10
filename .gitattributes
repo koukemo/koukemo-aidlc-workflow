@@ -10,3 +10,6 @@
 *.tar -text
 *.gz -text
 *.bundle -text
+
+# 同梱した Morivyx kernel は scripts/vendor-morivyx.sh が生成する。差分は vendor.json の検査値で確かめる。
+plugins/koukemo/tools/koukemo-vendor/morivyx-kernel.js linguist-generated=true -diff
