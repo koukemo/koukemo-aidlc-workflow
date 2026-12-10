@@ -22,7 +22,7 @@
 
    `--scope project`は、対象のプロジェクトの`.claude/settings.json`に有効化を書きます。試行の後は`claude plugin uninstall koukemo@koukemo-local`と`claude plugin marketplace remove koukemo-local`で外せます。
 
-3. 対象のプロジェクトで`aidlc config`を実行し、Claude Codeを起動します。セッションの開始時に、プラグインのフックが`aidlc engine plugin sync`を実行して組み込みます。`aidlc engine plugin list`で`koukemo`が`current`になっていることを確かめます。
+3. 対象のプロジェクトで`aidlc config`を実行し、Claude Codeを起動します。セッションの開始時に、プラグインのフックが`aidlc engine plugin sync`を実行して組み込みます。`aidlc engine plugin list`で`koukemo`が`current`になり、`.claude/scopes/koukemo-personal.md`があることを確かめます。`current`でもスコープのファイルが無いことがあります（[#62](https://github.com/koukemo/koukemo-aidlc-workflow/issues/62)）。そのときは`AIDLC_HARNESS_DIR=.claude AIDLC_HARNESS_NAME=claude aidlc engine plugin sync`を実行します。
 
 ## 進め方
 

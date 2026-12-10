@@ -14,9 +14,12 @@ data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}/aidlc
 AIDLC_EXE=${AIDLC_EXE:-$(cat "$data_home/active-executable" 2>/dev/null || true)}
 [ -n "$AIDLC_EXE" ] || { echo "aidlc が見つかりません。docs/development.md の手順で導入してください" >&2; exit 2; }
 tools=$(dirname "$AIDLC_EXE")/runtime/claude/.claude/tools
-# 上流の build は決まったフォルダしか写さないので、導入される先にもライセンスと権利表示を置く
+# 上流の build は決まったフォルダしか写さないので、導入される先にもライセンスと権利表示を置く。
+# hooks.json には再試行を足す（scripts/lib/patch-hooks.ts）
 build() {
   BUN_BE_BUN=1 "$AIDLC_EXE" "$tools/aidlc-plugin-build.ts" "$plugin" claude "$1" >/dev/null
+  # セッション開始の組み込みが上流のフックと競合して失敗するので、再試行させる（#62）
+  BUN_BE_BUN=1 "$AIDLC_EXE" "$repo/scripts/lib/patch-hooks.ts" "$1"
   cp "$repo/LICENSE" "$repo/NOTICE" "$repo/THIRD_PARTY_NOTICES.md" "$1/"
 }
 
