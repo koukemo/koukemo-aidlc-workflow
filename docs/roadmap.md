@@ -33,7 +33,7 @@ status: Draft
 - [x] R1.2 `aidlc-plugin-create.ts koukemo plugins/koukemo`で骨格を作る
 - [x] R1.3 スコープ`koukemo-personal`の定義と、含める上流ステージを確定する
 - [x] R1.4 `plugin validate`・`plugin test`・`plugin build claude`を通す（`scripts/check.sh`）
-- [ ] R1.5 GitHub Actionsで上の3つを自動で走らせる
+- [x] R1.5 GitHub Actionsで上の3つを自動で走らせる（`.github/workflows/check.yml`）
 - [ ] R1.6 Codexでも組み込めるか確認する（`plugin build codex`）
 - [ ] R1.7 プラグインの道具（Bun）から`@morivyx/kernel`を読み込めるか確かめ、`@morivyx/kernel`の導入方法と版の固定を決める
 

@@ -1,0 +1,44 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AIDLC_VERSION: "2.12.0"
+  # 上流 v2.12.0 の install.sh の SHA-256（版を上げるときは checksums.txt から更新する）
+  AIDLC_INSTALLER_SHA256: "4d313bd70b3705e49cb94042c3d172d8641b0b16dab3fa9f6a65b1f647e137cc"
+
+jobs:
+  plugin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 上流 aidlc を照合して導入
+        run: |
+          dl=$(mktemp -d)
+          curl -fsSL -o "$dl/install.sh" \
+            "https://github.com/awslabs/aidlc-workflows/releases/download/v${AIDLC_VERSION}/install.sh"
+          echo "${AIDLC_INSTALLER_SHA256}  $dl/install.sh" | sha256sum -c -
+          sh "$dl/install.sh" --version "${AIDLC_VERSION}" --yes
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: git の作者を設定（使い捨てのプロジェクト用）
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+
+      - name: プラグインの検査
+        run: scripts/check.sh
