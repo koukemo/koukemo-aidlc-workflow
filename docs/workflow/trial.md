@@ -43,6 +43,7 @@ Claude Codeで`/aidlc`を実行し、何を作るかを書きます。スコー�
 | `build-and-test` | K3.2・K3.3 | すべての判定基準に検証か、検証しない理由がある。追跡の点検の助言が出る |
 | `observability-setup`・`feedback-optimization` | K4.1 | 運用でしか確かめられない判定基準に、観測の計画と記録がある。観測と判定が分かれている |
 | `koukemo-learning-review` | K4.2 | 学びごとに行き先を選ばされる。次の意図の種と見直す判断が示される |
+| 次のintentの`intent-capture` | K4.2→K1.1 | 前の学びの種が質問として示される。構想の承認の後、学びが台帳に入る（`aidlc koukemo-ledger list --type core.learning`） |
 
 途中で、次のコマンドで台帳を確かめられます。
 

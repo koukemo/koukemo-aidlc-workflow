@@ -87,7 +87,7 @@ Create `<record>/operation/koukemo-learning-review/koukemo-learning-review-quest
 with one question per candidate, stating the learning and its evidence, with
 the options:
 
-- `A. Seed the next intent` — propose a new Goal it calls for
+- `A. Seed the next intent` — name the Goal it calls for; the next intent offers it
 - `B. Revisit a decision now` — propose a decision that supersedes the one it challenges
 - `C. Mark a decision or Goal for revisiting` — link it, change nothing yet
 - `D. Keep it as a learning only`
@@ -102,8 +102,10 @@ which option to select now, with the options considered.
 Create `<record>/operation/koukemo-learning-review/koukemo-learning-review.md`
 from its template, with one section per learning the person chose to keep
 (keys `L1`, `L2`, ...): the insight, the evidence, the confidence, the
-recommended change, and where it goes (the person's choice). List the seeds
-for the next intent under `## Next Intent Seeds` and the decisions to revisit
+recommended change, and where it goes (the person's choice). For a seed, the
+recommended change states the Goal it calls for as an observable state
+("Seed: visitors can ..."). List the seeds for the next intent under
+`## Next Intent Seeds` and the decisions to revisit
 under `## Decisions to Revisit`. Cite the upstream artifact each learning
 comes from by its file name, such as `koukemo-observation-record.md` or
 `feedback-loop.md`.
@@ -116,8 +118,9 @@ project root, replacing any earlier one. Per learning: one `core.learning`
 `supported_by` to each observation or artifact it rests on and `derived_from`
 to each verification. Then, by the person's choice:
 
-- `A`: a new `core.goal` (attributes `statement`, `beneficiaries`, `scope`)
-  keyed `N1`, `N2`, ..., with `triggers` from the learning.
+- `A`: nothing more. The next intent's intent-capture offers the seed, and
+  the Goal is made there, with `triggers` from this learning, only if the
+  person takes it then.
 - `B`: a new `core.decision` with its options, `considers` and `selects` as in
   koukemo-decision-capture, `supersedes` to the decision it replaces, and
   `triggers` from the learning to the old decision.
@@ -125,25 +128,29 @@ to each verification. Then, by the person's choice:
 
 Refer to approved elements as `<stage>[:<unit>]/<key>`, such as
 `koukemo-decision-capture/D1`, `feedback-optimization/O1` or
-`intent-capture/G1`:
+`intent-capture/G1`. `adoptedWith` makes the next intent's ideation proposal
+take this one in (see below):
 
 ```json
 {
   "format": "koukemo.ledger-proposal-request/0.1",
   "aidlc": { "intent": "<intent name>", "stage": "koukemo-learning-review", "workUnit": "K4.2" },
+  "adoptedWith": "approval-handoff",
   "elements": [
-    { "key": "L1", "type": "core.learning", "attributes": { "insight": "...", "confidence": "medium", "recommendedChange": "..." } },
+    { "key": "L1", "type": "core.learning", "attributes": { "insight": "...", "confidence": "medium", "recommendedChange": "Seed: ..." } },
     { "relation": "supported_by", "source": "L1", "target": "code-generation:u1/A0" },
-    { "key": "N1", "type": "core.goal", "attributes": { "statement": "...", "beneficiaries": ["..."], "scope": "..." } },
-    { "relation": "triggers", "source": "L1", "target": "N1" },
-    { "relation": "triggers", "source": "L1", "target": "koukemo-decision-capture/D1" }
+    { "key": "L2", "type": "core.learning", "attributes": { "insight": "...", "confidence": "high", "recommendedChange": "..." } },
+    { "relation": "triggers", "source": "L2", "target": "koukemo-decision-capture/D1" }
   ]
 }
 ```
 
 Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/koukemo-learning-review.json`.
-It does not change the ledger; the proposal is adopted after approval, the
-next time `adopt-approved` runs (at the start of the next intent). On
+It does not change the ledger. No gate follows this stage in this intent, and
+the next intent cannot read this intent's audit trail, so the proposal waits:
+the next intent's intent-capture takes this request in with `extends`
+(`{{INVOKE}} koukemo-ledger seeds` shows it), and it is adopted with that
+intent's ideation proposal once its approval handoff is approved. On
 `REQUEST_INVALID` or `PROPOSAL_INVALID`, fix the request and run it again. If
 the ledger is missing, say so in one line and continue: the review is still
 this stage's output. When the person chose to keep nothing, write the review
@@ -163,7 +170,8 @@ Completion emoji: :seedling:
   chose not to keep
 - The seeds for the next intent and the decisions to revisit
 - The path of the proposal file `koukemo-ledger propose` printed; it enters the
-  ledger when `adopt-approved` next runs after approval
+  ledger with the next intent's ideation proposal, after that intent's
+  approval handoff
 - Review path: `<record>/operation/koukemo-learning-review/`
 - Standard approval gate (Approve / Request Changes)
 

@@ -14,8 +14,9 @@ Write `None.` when the person chose to keep nothing.
 
 ## Next Intent Seeds
 
-The new Goals proposed for the next intent (`N1`, `N2`, ...), each with the
-learning behind it. Write `None.` when there are none.
+The Goals the next intent should consider, each as an observable state with
+the learning behind it (`L1`, ...). The next intent's intent-capture offers
+them; nothing becomes a Goal before the person takes it there. Write `None.` when there are none.
 
 ## Decisions to Revisit
 
