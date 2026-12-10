@@ -160,6 +160,20 @@ check_harness() {
   in_sync koukemo-ledger adopt-approved | grep -q '"stage": "check-stage"' || { echo "NG: 承認した提案を採択しません（$harness）" >&2; exit 1; }
   [ "$(goal_count)" -eq 1 ] || { echo "NG: 承認した提案が台帳にありません（$harness）" >&2; exit 1; }
   echo "OK: 監査記録の承認だけを根拠に採択し、差し戻した提案は台帳に入りません（$harness）"
+  # K3.1：本物の source-manifest.json から実行と成果物を提案し、単位つきのゲートで採択する
+  mkdir -p "$sync_dir/src" "$sync_dir/rec"
+  printf 'export const x = 1;\n' > "$sync_dir/src/x.ts"
+  printf '%s\n' '{"stage":"code-generation","unit":"u1-check","version":1,"writes":[{"path":"src/x.ts"}]}' > "$sync_dir/rec/source-manifest.json"
+  recorded=$(in_sync koukemo-ledger record-execution --manifest rec/source-manifest.json --inputs rec/plan.md)
+  printf '%s\n' "$recorded" | grep -q '"files": 1' || { echo "NG: record-execution がファイルを数えません（$harness）" >&2; printf '%s\n' "$recorded" >&2; exit 1; }
+  # adopt-approved の結果のうち、採択した単位だけを1行ずつ出す
+  adopted_units() { in_sync koukemo-ledger adopt-approved | bun_exec -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); for (const a of r.adopted) if (a.unit) console.log(a.unit);'; }
+  sleep 1; (cd "$sync_dir" && AIDLC_ALLOW_DIRECT_AUDIT_EVENTS=1 "$AIDLC_EXE" engine audit append GATE_APPROVED --field Stage=code-generation --field Unit=u2-other >/dev/null)
+  [ -z "$(adopted_units)" ] || { echo "NG: 別の単位のゲートで採択しました（$harness）" >&2; exit 1; }
+  sleep 1; (cd "$sync_dir" && AIDLC_ALLOW_DIRECT_AUDIT_EVENTS=1 "$AIDLC_EXE" engine audit append GATE_APPROVED --field Stage=code-generation --field Unit=u1-check >/dev/null)
+  [ "$(adopted_units)" = "u1-check" ] || { echo "NG: 単位のゲートで採択しません（$harness）" >&2; exit 1; }
+  in_sync koukemo-ledger list --type core.execution | grep -q '"unit": "u1-check"' || { echo "NG: 実行の記録が台帳にありません（$harness）" >&2; exit 1; }
+  echo "OK: source-manifest.json から実行と成果物を提案し、同じ単位のゲートの承認でだけ採択します（$harness）"
 
   step "5. doctor（$harness・組み込み後）"
   doctor=$(cd "$dir/compose-project" && "$AIDLC_EXE" doctor --offline 2>&1 || true)

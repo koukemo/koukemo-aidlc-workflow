@@ -168,9 +168,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 単位ごとのコード生成を、誰が（人・AI・ツール）、何を入力に行い、何を生んだかとして残す |
 | 実現方法 | 追記：`code-generation`（単位ごと） |
-| 成果物 | `koukemo-execution-record`（実行主体、入力の版、生成した成果物のパスとコミット） |
-| 台帳への提案 | Execution, Artifact（コミットやファイルの参照と検査値。中身は写さない） |
-| 記録しないもの | AIの思考過程、会話の全文 |
+| 成果物 | `koukemo-execution-record`（実行主体、入力、生成した成果物のパスと検査値、変更全体の検査値、コミット） |
+| 台帳への提案 | Execution（実行主体は台帳のAIのActor）、単位の変更全体のArtifact（`produces`）、ファイルごとのArtifact（`derived_from`）。中身は写さず、プロジェクトからの相対パスとSHA-256だけを残す |
+| 実装 | `aidlc koukemo-ledger record-execution --manifest <source-manifest.json>`。上流が単位ごとに書く`source-manifest.json`のパスから、道具が検査値を計算する（AIに計算させない）。手順6（レビューと完了の報告）の前に追記し、手順1の前に`adopt-approved`を呼ぶ |
+| 単位とゲート | 提案は単位ごと。単位のゲートは同じ単位の提案だけを、ステージ全体のゲートはすべての単位の提案を承認する |
+| 記録しないもの | AIの思考過程、会話の全文、ファイルの中身。削除したパスと別のリポジトリのパスは検査値なしで成果物に書く |
 
 ### K3.2 検証の記録
 

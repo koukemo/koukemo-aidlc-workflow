@@ -14,3 +14,6 @@ inception/koukemo-decision-capture	aidlc koukemo-ledger propose koukemo/proposal
 inception/koukemo-decision-capture	aidlc koukemo-ledger list --type core.goal
 initialization/state-init	aidlc koukemo-ledger adopt-approved
 inception/koukemo-decision-capture	aidlc koukemo-ledger adopt-approved
+construction/code-generation	aidlc koukemo-ledger record-execution --manifest
+construction/code-generation	  - koukemo-execution-record
+construction/code-generation	Adopt what was approved so far

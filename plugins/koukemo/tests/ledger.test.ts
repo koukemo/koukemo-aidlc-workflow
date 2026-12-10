@@ -6,7 +6,7 @@ import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, initLedger, list, propose, status,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, executionRequest, initLedger, list, propose, status,
   type GateEvent,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
@@ -384,15 +384,105 @@ describe("adopt-approved（承認ゲートと採択）", () => {
     expect((await list(ledger, { type: "core.decision" })).length).toBe(1);
   });
 
-  test("承認された提案が台帳の変化で古くなったら、採択せず報告する", async () => {
+  test("同じ版を基にした承認済みの提案は、基にする版を付け替えて順に採択する", async () => {
     await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
     await propose(ledger, stageRequest("koukemo-decision-capture"), proposals, { recordedAt: at(11) });
     const result = await adoptApproved(ledger, proposals, [
       gate("GATE_APPROVED", 20, ["intent-capture"]), gate("GATE_APPROVED", 21, ["koukemo-decision-capture"]),
     ]);
-    expect(result.adopted.map((o) => o.stage)).toEqual(["intent-capture"]);
-    expect(result.failed).toEqual([expect.objectContaining({ stage: "koukemo-decision-capture", error: "PROPOSAL_STALE" })]);
-    expect(await goals()).toBe(1);
+    expect(result.adopted.map((o) => o.stage)).toEqual(["intent-capture", "koukemo-decision-capture"]);
+    expect(result.adopted[0].rebasedFrom).toBeUndefined();
+    expect(result.adopted[1].rebasedFrom).toBeDefined();
+    expect(result.failed).toHaveLength(0);
+    expect(await goals()).toBe(2);
+    expect((await status(ledger)).valid).toBe(true);
+  });
+
+  test("手での adopt は付け替えず、古い提案を PROPOSAL_STALE にする", async () => {
+    const first = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const second = await propose(ledger, stageRequest("scope-definition"), proposals, { recordedAt: at(11) });
+    await adopt(ledger, first.path);
+    await expectLedgerError(adopt(ledger, second.path), "PROPOSAL_STALE");
+  });
+});
+
+describe("record-execution（K3.1）", () => {
+  const writeProject = async () => {
+    const project = join(work, "project");
+    await Bun.write(join(project, "src", "a.ts"), "export const a = 1;\n");
+    await Bun.write(join(project, "src", "gen", "b.ts"), "export const b = 2;\n");
+    await Bun.write(join(project, "src", "gen", "c.ts"), "export const c = 3;\n");
+    const manifest = join(project, "rec", "source-manifest.json");
+    await Bun.write(manifest, JSON.stringify({
+      stage: "code-generation", unit: "u1-core", version: 1,
+      writes: [{ path: "src/a.ts" }, { path: "src/gen/" }, { path: "src/removed.ts" }, { repo: "other", path: "x.ts" }],
+    }));
+    return { project, manifest };
+  };
+
+  test("ファイルごとの検査値を残し、中身は写さず、提案・採択できる", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    const { project, manifest } = await writeProject();
+    const actors = JSON.parse(await readFile(join(ledger, "koukemo-ledger.json"), "utf8")).actors;
+    const built = await executionRequest(manifest, { base: project, agent: actors.agent, inputs: ["rec/plan.md"] });
+    expect(built.files).toBe(3);
+    expect(built.deleted).toEqual(["src/removed.ts"]);
+    expect(built.skipped).toEqual(["other:x.ts"]);
+    expect(built.request.aidlc).toMatchObject({ stage: "code-generation", unit: "u1-core", workUnit: "K3.1" });
+    const text = JSON.stringify(built.request);
+    expect(text.includes("export const")).toBe(false);
+    const files = built.request.elements.filter((e: any) => e.attributes?.artifactKind === "source-file").map((e: any) => e.attributes.uri);
+    expect(files).toEqual(["src/a.ts", "src/gen/b.ts", "src/gen/c.ts"]);
+    const execution: any = built.request.elements.find((e: any) => e.type === "core.execution");
+    expect(execution.attributes).toMatchObject({ actor: actors.agent, outcome: "succeeded", inputs: ["rec/plan.md", "rec/source-manifest.json"] });
+    const { path } = await propose(ledger, built.request, proposals);
+    await adopt(ledger, path);
+    expect((await list(ledger, { type: "core.artifact" })).length).toBe(4);
+    // 同じ中身なら検査値も同じ（版の固定）
+    const again = await executionRequest(manifest, { base: project, agent: actors.agent });
+    const digest = (r: any) => r.elements.find((e: any) => e.attributes?.artifactKind === "source-change").attributes.digest;
+    expect(digest(again.request)).toBe(digest(built.request));
+    await Bun.write(join(project, "src", "a.ts"), "export const a = 9;\n");
+    expect(digest((await executionRequest(manifest, { base: project, agent: actors.agent })).request)).not.toBe(digest(built.request));
+  });
+
+  test("プロジェクトの外のパスと上限を超えるファイル数は誤り", async () => {
+    const { project, manifest } = await writeProject();
+    await expectLedgerError(executionRequest(manifest, { base: project, agent: "a", maxFiles: 2 }), "MANIFEST_TOO_LARGE");
+    await Bun.write(manifest, JSON.stringify({ stage: "code-generation", unit: "u1", version: 1, writes: [{ path: "../outside.ts" }] }));
+    await expectLedgerError(executionRequest(manifest, { base: project, agent: "a" }), "MANIFEST_INVALID");
+  });
+});
+
+describe("単位ごとの提案と adopt-approved", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  const gate = (s: number, unit?: string): GateEvent => ({ event: "GATE_APPROVED", timestamp: at(s).replace(/\.\d+Z$/, "Z"), stages: ["code-generation"], ...(unit ? { unit } : {}) });
+  const unitRequest = (unit: string): ProposalRequest => ({
+    format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "code-generation", unit, workUnit: "K3.1" },
+    elements: [{ key: "A", type: "core.artifact", attributes: { artifactKind: "source-file", uri: `src/${unit}.ts` } }],
+  });
+
+  test("単位のあるゲートは同じ単位だけを、単位のないゲートはすべての単位を承認する", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    await propose(ledger, unitRequest("u1"), proposals, { recordedAt: at(10) });
+    await propose(ledger, unitRequest("u2"), proposals, { recordedAt: at(11) });
+    const first = await adoptApproved(ledger, proposals, [gate(20, "u1")]);
+    expect(first.adopted.map((o) => o.unit)).toEqual(["u1"]);
+    expect(first.superseded).toHaveLength(0); // 別の単位の提案は置き換えない
+    expect(first.pending.map((o) => o.unit)).toEqual(["u2"]);
+    // ステージ全体のゲート。u2 は u1 の採択の前の版を基にしているので、付け替えて採択する
+    const second = await adoptApproved(ledger, proposals, [gate(20, "u1"), gate(40)]);
+    expect(second.adopted.map((o) => o.unit)).toEqual(["u2"]);
+    expect(second.adopted[0].rebasedFrom).toBeDefined();
+    expect((await list(ledger, { type: "core.artifact" })).length).toBe(2);
+  });
+
+  test("ステージ全体のゲート1回で、すべての単位の提案を採択する", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    for (const [index, unit] of ["u1", "u2", "u3"].entries()) await propose(ledger, unitRequest(unit), proposals, { recordedAt: at(10 + index) });
+    const result = await adoptApproved(ledger, proposals, [gate(30)]);
+    expect(result.adopted.map((o) => o.unit)).toEqual(["u1", "u2", "u3"]);
+    expect((await status(ledger)).valid).toBe(true);
   });
 });
 
