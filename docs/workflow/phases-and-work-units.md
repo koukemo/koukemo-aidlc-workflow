@@ -108,9 +108,11 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 進める・進めないを、退けた案と見直す条件つきで記録する |
 | 実現方法 | 追記：`approval-handoff` |
-| 成果物 | `koukemo-go-decision`（選んだ案、「やらない」を含む退けた案、根拠、見直す条件） |
-| 台帳への提案 | Decision, Option |
-| 人の判断 | 承認ゲートそのもの。承認時にK1.1〜K1.3の提案をまとめて採択する |
+| 成果物 | `koukemo-go-decision`（問い、選んだ案、「やらない」を含む退けた案、根拠、結果、見直す条件） |
+| 台帳への提案 | Decision, Option, `considers`・`selects`（Decision→Option）、`addresses`（Decision→Goal）。要求は`koukemo/proposals/requests/approval-handoff.json`で、K1.2の要求を`extends`で取り込むため、構想フェーズのすべての要素が1つの提案にまとまる |
+| 完了の条件 | Decisionが案を選び、Goalに向いている（`requires`で`selects`と`addresses`を確かめる） |
+| 人の判断 | 承認ゲートそのもの。承認時にK1.1〜K1.3の提案をまとめて採択する（採択の仕組みはR2.5） |
+| 実装 | 手順5（完了の報告）の前に成果物と提案を作り、手順6（承認の依頼）の前に判断の要約とまとめた提案のパスを示す。テンプレート`memory/templates/koukemo-go-decision.md` |
 
 ---
 

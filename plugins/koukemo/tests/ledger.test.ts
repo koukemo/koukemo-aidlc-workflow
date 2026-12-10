@@ -324,7 +324,14 @@ describe("追記の本文にある提案の要求の例", () => {
         const parsed = JSON.parse(other);
         await Bun.write(join(requests, `${parsed.aidlc.stage}.json`), other);
       }
-      const { path } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
+      const { path, proposal } = await propose(ledger, JSON.parse(json), proposals, { baseDir: requests });
+      if (proposal.aidlc.stage === "approval-handoff") {
+        // 構想フェーズ（K1.1〜K1.3）のすべての要素が1つの提案にまとまる
+        const types = new Set(proposal.candidateElements.map((element: any) => element.type));
+        for (const type of ["core.goal", "core.intent", "core.criterion", "core.decision", "core.option"]) expect(types.has(type)).toBe(true);
+        const units = new Set(proposal.candidateElements.map((element: any) => element.extensions[AIDLC_EXTENSION].workUnit));
+        expect([...units].sort()).toEqual(["K1.1", "K1.2", "K1.3"]);
+      }
       await adopt(ledger, path);
       expect((await status(ledger)).valid).toBe(true);
     });
