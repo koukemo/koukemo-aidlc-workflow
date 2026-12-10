@@ -51,10 +51,12 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | このプロジェクトのMorivyx台帳の場所を決め、初回は作成する |
 | 実現方法 | 追記：`state-init` |
 | 入力 | ワークスペース検出の結果 |
-| 成果物 | `koukemo-ledger-manifest`（台帳の場所、Morivyxの版、Schemaの版、一時領域の場所） |
-| 台帳への提案 | Context（対象リポジトリ、信頼境界）、Actor（人、使うハーネス） |
-| 人の判断 | 台帳を作る場所。既存の台帳があれば再利用するか |
+| 成果物 | `koukemo-ledger-manifest`（台帳と提案の場所、新規か再利用か、Morivyxのコミット、Schemaの版と検査値、Actor、検証結果） |
+| 台帳への記録 | Actor（人、AI）。台帳を作るときに直接書く。Context（対象リポジトリ、信頼境界）はK0.2で提案する |
+| 人の判断 | なし。`state-init`は承認ゲートのない自動進行のステージなので、既定の場所（プロジェクト直下の`koukemo/ledger`）を使い、既存の台帳があれば再利用する。場所は後から`--ledger`で変えられる |
+| 失敗したとき | 誤りのコードを成果物に残し、人に一言伝えて先へ進む。台帳がなくてもワークフローは止めない |
 | 完了の条件 | Morivyxの検証で台帳が読めること |
+| 実装 | `aidlc koukemo-ledger ensure`（`state-init`の手順6の前に追記）。テンプレート`memory/templates/koukemo-ledger-manifest.md` |
 
 ### K0.2 公開範囲の判定
 
@@ -63,7 +65,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | 成果物と台帳を公開する前提か、非公開かを最初に決める |
 | 実現方法 | 追記：`workspace-detection` |
 | 成果物 | `koukemo-disclosure-boundary`（公開・非公開の区分、公開してはならない情報の種類） |
-| 台帳への提案 | Constraint（公開範囲） |
+| 台帳への提案 | Constraint（公開範囲）、Context（対象リポジトリ、信頼境界。K0.1から移した） |
 | 人の判断 | 公開・非公開の区分 |
 | 後続への影響 | 「公開」のとき、K3.4のセンサーが働く |
 

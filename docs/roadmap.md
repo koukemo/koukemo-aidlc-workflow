@@ -39,7 +39,7 @@ status: Draft
 
 ## P2 判断の縦断
 
-- [ ] R2.1 K0.1 台帳の準備を実装する
+- [x] R2.1 K0.1 台帳の準備を実装する（`state-init`への追記と`aidlc koukemo-ledger ensure`。[作業単位](workflow/phases-and-work-units.md#k01-台帳の準備)）
 - [x] R2.2 台帳を書く道具の形を決める（TypeScriptから`@morivyx/kernel`を呼ぶ。[ADR-0004](adr/0004-typescript-ledger-tool.md)）
 - [x] R2.2a-1 固定した版のkernelを1ファイルにまとめて`tools/`へ同梱する仕組みと権利表示を作る（`scripts/vendor-morivyx.sh`）
 - [x] R2.2a-2 `tools/koukemo-ledger.ts`で、提案の書き込み・検証・採択を実装する（[開発環境](development.md#台帳の道具)）
