@@ -137,6 +137,7 @@ aidlc koukemo-ledger adopt <提案.json>          # 承認した提案を採択�
 aidlc koukemo-ledger status
 aidlc koukemo-ledger list --type core.goal         # 台帳の要素（関係を除く）。承認済みのGoalのstable IDを引く
 aidlc koukemo-ledger adopt-approved             # ゲートで承認されたステージの提案だけを採択する
+aidlc koukemo-ledger discard <提案> --reason <理由>  # 採択しない提案を abandoned/ に移し、理由を <提案>.discard.json に残す
 aidlc koukemo-ledger record-execution --manifest <source-manifest.json>   # 単位の実行と成果物を提案する（K3.1）
 aidlc koukemo-ledger trace                      # たどれない判定基準・成果物・要求・計画・観測を挙げる（K3.3、助言）
 aidlc koukemo-ledger seeds                      # 採択を待っている学び（次のintentの種、R4.3）

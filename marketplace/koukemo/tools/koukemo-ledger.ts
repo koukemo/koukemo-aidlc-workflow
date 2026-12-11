@@ -675,6 +675,28 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
   return result;
 }
 
+/**
+ * 採択しない提案を片付ける（#73）。承認の後に出されて needs_reapproval になった提案など、
+ * 人が採択しないと決めたものを abandoned/ に移し、理由を横に残す。台帳は変えない。
+ * 提案のフォルダの直下にある（まだ結果の決まっていない）提案だけを対象にする。
+ */
+export async function discardProposal(proposalsDir: string, proposalPath: string, reason: string, discardedAt = new Date().toISOString()) {
+  const root = resolve(proposalsDir);
+  const path = resolve(proposalPath);
+  if (dirname(path) !== root) {
+    throw new LedgerError("PROPOSAL_NOT_PENDING", `結果の決まっていない提案（${root} の直下）だけを片付けられます: ${path}`);
+  }
+  if (!reason.trim()) throw new LedgerError("REASON_REQUIRED", "片付ける理由（--reason）が必要です");
+  const proposal = await readJson(path);
+  if (proposal?.format !== PROPOSAL_FORMAT) throw new LedgerError("PROPOSAL_INVALID", `提案のファイルではありません: ${path}`);
+  const file = basename(path);
+  await mkdir(join(root, "abandoned"), { recursive: true });
+  const note = { format: "koukemo.discard/0.1", proposal: file, stage: proposal.aidlc?.stage, unit: proposal.aidlc?.unit, discardedAt, reason };
+  await writeJsonExclusive(join(root, "abandoned", file.replace(/\.json$/, ".discard.json")), note);
+  await rename(path, join(root, "abandoned", file));
+  return { discarded: join(root, "abandoned", file), ...note };
+}
+
 type SourceManifest = { stage: string; unit: string; version: number; writes: Array<{ path: string; repo?: string }> };
 
 const sha256File = async (path: string) => `sha256:${createHash("sha256").update(await readFile(path)).digest("hex")}`;
@@ -915,6 +937,7 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   disclosure [--set public|private]                                     公開範囲（K0.2）を示す・決める
   disclosure-check [--include <file>]                                   公開前の点検（K3.4）。public のときだけ点検する（--include で外のテキストも読む）
   adopt-approved [--ledger <dir>] [--proposals <dir>]                   承認されたステージの提案だけを採択する
+  discard <proposal.json> --reason <text> [--proposals <dir>]          採択しない提案を abandoned/ に移して理由を残す
   record-execution --manifest <source-manifest.json> [--outcome <o>] [--inputs <a,b>] [--intent <name>] [--max-files <n>]
           code-generation の単位の実行と成果物を提案する（要求は proposals/requests/code-generation-<unit>.json）
   paths                                                                 既定の場所
@@ -978,6 +1001,8 @@ export async function main(argv: string[]): Promise<number> {
     };
   } else if (command === "adopt-approved" && positional.length === 0) {
     result = await adoptApproved(ledger, flags.get("proposals") ?? defaults.proposals, readGateEvents());
+  } else if (command === "discard" && positional.length === 1 && flags.has("reason")) {
+    result = await discardProposal(flags.get("proposals") ?? defaults.proposals, positional[0], flags.get("reason")!);
   } else if (command === "trace" && positional.length === 0) {
     result = await traceReport(ledger, flags.get("proposals") ?? defaults.proposals);
   } else if (command === "disclosure" && positional.length === 0) {

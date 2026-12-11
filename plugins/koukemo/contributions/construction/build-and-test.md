@@ -25,7 +25,11 @@ person approved at code generation are in the ledger; report in one line what
 it adopted and name any proposal under `failed`.
 For each stage under `needs_reapproval`, tell the person that its revised
 work is not in the ledger: it was approved without a proposal made after the
-change request, so it needs a new proposal and another approval. If the ledger is missing,
+change request, so it needs a new proposal and another approval. When that
+stage cannot be approved again (its intent is finished), offer to set the
+leftover proposal aside with
+`{{INVOKE}} koukemo-ledger discard <proposal> --reason <why>`; it is never
+adopted. If the ledger is missing,
 continue.
 
 ## fragment: before-step:11
