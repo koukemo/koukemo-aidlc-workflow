@@ -333,14 +333,25 @@ describe("adopt-approved（承認ゲートと採択）", () => {
   });
 
   test("差し戻しの後に提案し直してから承認すれば、直した提案を採択し、知らせない", async () => {
-    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
-    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(25) });
+    const old = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    const fresh = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(25) });
     const result = await adoptApproved(ledger, proposals, [
       gate("GATE_REJECTED", 20, ["intent-capture"]), gate("GATE_APPROVED", 30, ["intent-capture"]),
     ]);
-    expect(result.superseded).toHaveLength(1);
+    // 差し戻された古い提案は、置き換えられていても rejected/ に移し、差し戻した事実を残す
+    expect(result.superseded).toHaveLength(0);
+    expect(result.rejected).toEqual([expect.objectContaining({ proposal: basename(old.path), supersededBy: basename(fresh.path) })]);
+    expect(await Bun.file(join(proposals, "rejected", basename(old.path))).exists()).toBe(true);
     expect(result.adopted).toHaveLength(1);
     expect(result.needs_reapproval).toEqual([]);
+  });
+
+  test("差し戻しの前に置き換えられた提案は superseded/ のまま", async () => {
+    const old = await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(10) });
+    await propose(ledger, stageRequest("intent-capture"), proposals, { recordedAt: at(15) });
+    const result = await adoptApproved(ledger, proposals, [gate("GATE_REJECTED", 20, ["intent-capture"])]);
+    expect(result.superseded.map((o) => o.proposal)).toEqual([basename(old.path)]);
+    expect(result.rejected).toHaveLength(1); // 新しい提案のほうが差し戻された
   });
 
   test("同じステージの古い提案は採択せず、最新の提案だけを採択する", async () => {
