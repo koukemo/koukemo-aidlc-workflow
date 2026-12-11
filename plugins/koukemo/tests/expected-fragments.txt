@@ -1,37 +1,37 @@
 # 組み込み後のステージ本文に入っているべき文言。<フェーズ>/<ステージ> と文言をタブで区切る
 initialization/state-init	aidlc koukemo-ledger ensure
 initialization/state-init	  - koukemo-ledger-manifest
-ideation/intent-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/intent-capture.json
+ideation/intent-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/intent-capture.json
 ideation/intent-capture	  - koukemo-goal-intent-map
 ideation/intent-capture	Ask whether any Goal is a solution (K1.1)
-ideation/scope-definition	aidlc koukemo-ledger propose koukemo/proposals/requests/scope-definition.json
+ideation/scope-definition	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/scope-definition.json
 ideation/scope-definition	  - koukemo-success-criteria
 ideation/scope-definition	Show the success criteria (K1.2)
-ideation/approval-handoff	aidlc koukemo-ledger propose koukemo/proposals/requests/approval-handoff.json
+ideation/approval-handoff	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/approval-handoff.json
 ideation/approval-handoff	  - koukemo-go-decision
 ideation/approval-handoff	Present the go decision (K1.3)
-inception/koukemo-decision-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/koukemo-decision-capture.json
+inception/koukemo-decision-capture	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/koukemo-decision-capture.json
 inception/koukemo-decision-capture	aidlc koukemo-ledger list --type core.goal
 initialization/state-init	aidlc koukemo-ledger adopt-approved
 inception/koukemo-decision-capture	aidlc koukemo-ledger adopt-approved
-construction/code-generation	aidlc koukemo-ledger record-execution --manifest
+construction/code-generation	aidlc koukemo-ledger record-execution --intent <intent> --manifest
 construction/code-generation	  - koukemo-execution-record
 construction/code-generation	Adopt what was approved so far
-construction/build-and-test	aidlc koukemo-ledger propose koukemo/proposals/requests/build-and-test.json
+construction/build-and-test	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/build-and-test.json
 construction/build-and-test	  - koukemo-verification-record
 construction/build-and-test	Adopt what was approved so far
 construction/build-and-test	  - koukemo-trace
-inception/requirements-analysis	aidlc koukemo-ledger propose koukemo/proposals/requests/requirements-analysis.json
+inception/requirements-analysis	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/requirements-analysis.json
 inception/requirements-analysis	  - koukemo-requirement-goal-links
 inception/requirements-analysis	Adopt the approved Goals (K2.1)
-inception/delivery-planning	aidlc koukemo-ledger propose koukemo/proposals/requests/delivery-planning.json
+inception/delivery-planning	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/delivery-planning.json
 inception/delivery-planning	Show the plans and their Goals (K2.3)
 inception/koukemo-decision-capture	delivery-planning/P1
 operation/observability-setup	  - koukemo-observation-plan
 operation/observability-setup	Plan how the criteria are observed (K4.1)
-operation/feedback-optimization	aidlc koukemo-ledger propose koukemo/proposals/requests/feedback-optimization.json
+operation/feedback-optimization	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/feedback-optimization.json
 operation/feedback-optimization	  - koukemo-observation-record
-operation/koukemo-learning-review	aidlc koukemo-ledger propose koukemo/proposals/requests/koukemo-learning-review.json
+operation/koukemo-learning-review	aidlc koukemo-ledger propose koukemo/proposals/requests/<intent>/koukemo-learning-review.json
 operation/koukemo-learning-review	aidlc koukemo-ledger adopt-approved
 operation/koukemo-learning-review	aidlc koukemo-ledger trace
 ideation/intent-capture	aidlc koukemo-ledger seeds

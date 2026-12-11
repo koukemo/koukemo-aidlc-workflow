@@ -60,7 +60,9 @@ Do this after the assumptions are resolved, so the map reads the final
      motivation, the priority (`must`, `should` or `could`), the person's
      interpretation, and the non-negotiables. Keys `I1`, `I2`, ...
 2. Write the ledger proposal request to
-   `koukemo/proposals/requests/intent-capture.json` under the project root,
+   `koukemo/proposals/requests/<intent>/intent-capture.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the project root,
    replacing any earlier one. One `core.goal` element per Goal (attributes
    `statement`, `beneficiaries` as a list, `scope`, and `horizon` only when
    stated), one `core.intent` element per Intent (attributes `motivation`,
@@ -69,7 +71,8 @@ Do this after the assumptions are resolved, so the map reads the final
    `adoptedWith` keeps this proposal from being adopted on its own: approval
    handoff takes it in, and the ideation elements are adopted once, together.
    When `koukemo-ledger seeds` reported `pending: true` with a `request`, add
-   `"extends": ["koukemo-learning-review.json"]` so the learnings are adopted
+   `"extends": ["<the request it printed>"]` (a path such as
+   `../<last intent>/koukemo-learning-review.json`) so the learnings are adopted
    with this intent even when the person took no seed, and add `triggers`
    from each learning (`L1`) to the Goal the person made of it:
 
@@ -86,7 +89,7 @@ Do this after the assumptions are resolved, so the map reads the final
    }
    ```
 
-3. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/intent-capture.json`.
+3. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/intent-capture.json`.
    It validates the proposal against the ledger's schema and writes a
    proposal file; it does not change the ledger. On `PROPOSAL_INVALID`, fix
    the request and run it again. If the ledger is missing, say so in one line

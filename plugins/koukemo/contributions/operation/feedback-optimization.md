@@ -51,7 +51,9 @@ when, and keep the judgement against a criterion separate from it.
    read. Then, for each criterion in the observation plan, the verdict
    `Met`, `Not Met` or `Unverified` and the observation it rests on. Never
    judge a criterion from an observation that does not measure it.
-3. Write `koukemo/proposals/requests/feedback-optimization.json` under the
+3. Write `koukemo/proposals/requests/<intent>/feedback-optimization.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the
    project root, replacing any earlier one. One `core.observation` per
    observation (attributes `method` with the observer folded in,
    `observedAt` as an ISO 8601 time, `value` as read), with `observes` to the
@@ -76,7 +78,7 @@ when, and keep the judgement against a criterion separate from it.
    }
    ```
 
-4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/feedback-optimization.json`.
+4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/feedback-optimization.json`.
    It does not change the ledger. On `REQUEST_INVALID` or `PROPOSAL_INVALID`,
    fix the request and run it again. If the ledger is missing or holds no
    criteria, say so in one line and write the record without a proposal.

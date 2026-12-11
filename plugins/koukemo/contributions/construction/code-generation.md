@@ -40,9 +40,11 @@ For a Unit (`directive.unit` present), after `source-manifest.json` is written
 and before the review:
 
 1. Run
-   `{{INVOKE}} koukemo-ledger record-execution --manifest <code-generation-record>/source-manifest.json --inputs <the design artifacts you read in Step 1, comma-separated, project-relative>`.
+   `{{INVOKE}} koukemo-ledger record-execution --intent <intent> --manifest <code-generation-record>/source-manifest.json --inputs <the design artifacts you read in Step 1, comma-separated, project-relative>`.
    It computes the SHA-256 of every file the manifest claims, writes the
-   proposal request `koukemo/proposals/requests/code-generation-<unit>.json`
+   proposal request `koukemo/proposals/requests/<intent>/code-generation-<unit>.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests)
    and proposes an Execution (the AI agent as actor), one Artifact for the
    unit's whole change and one per file. It records paths and digests only,
    never file contents, and does not change the ledger. Pass

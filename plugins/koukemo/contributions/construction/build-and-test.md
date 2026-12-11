@@ -50,7 +50,9 @@ After the Target Verification Matrix is final:
    under `## Not Verified Here`, why construction cannot check it and which
    stage will. Never record a criterion as `Met` that the matrix does not show
    as met.
-3. Write `koukemo/proposals/requests/build-and-test.json` under the project
+3. Write `koukemo/proposals/requests/<intent>/build-and-test.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the project
    root, replacing any earlier one. One `core.verification` per verification
    (attributes `method`: the command or procedure and the environment;
    `result`: the verdict and the actual value), one `against` relation to its
@@ -74,7 +76,7 @@ After the Target Verification Matrix is final:
    }
    ```
 
-4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/build-and-test.json`.
+4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/build-and-test.json`.
    On `REQUEST_INCOMPLETE`, add the verification it names or list the
    criterion under `except` with its reason in `## Not Verified Here`; on
    `REQUEST_INVALID` or `PROPOSAL_INVALID`, fix the request; then run it again.

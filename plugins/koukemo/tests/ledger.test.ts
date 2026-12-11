@@ -583,33 +583,36 @@ describe("学びから次の intent へ（R4.3）", () => {
 
   test("学びは次の intent の構想の提案に取り込まれ、その承認で一緒に採択される", async () => {
     await initLedger(ledger, { humanName: "tester" });
-    const requests = join(proposals, "requests");
+    // 依頼は intent ごとのフォルダに置く（#71）
+    const prev = join(proposals, "requests", "intent-a");
+    const next = join(proposals, "requests", "intent-b");
     // 前の intent：構想を採択済み。最後の学びの振り返りは adoptedWith で待つ
     await adopt(ledger, (await propose(ledger, {
       format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "approval-handoff", workUnit: "K1.3" },
       elements: [{ key: "G1", type: "core.goal", attributes: { statement: "g1", beneficiaries: ["b"], scope: "s" } }],
     }, proposals, { recordedAt: at(1) })).path);
     await rm(proposals, { recursive: true, force: true });
-    await write(requests, "koukemo-learning-review.json", {
-      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "koukemo-learning-review", workUnit: "K4.2" }, adoptedWith: "approval-handoff",
+    await write(prev, "koukemo-learning-review.json", {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { intent: "intent-a", stage: "koukemo-learning-review", workUnit: "K4.2" }, adoptedWith: "approval-handoff",
       elements: [
         { key: "L1", type: "core.learning", attributes: { insight: "i1", confidence: "medium", recommendedChange: "Seed: visitors can book" } },
         { key: "L2", type: "core.learning", attributes: { insight: "i2", confidence: "high", recommendedChange: "keep" } },
         { relation: "triggers", source: "L2", target: "approval-handoff/G1" },
       ],
     });
-    await propose(ledger, JSON.parse(await readFile(join(requests, "koukemo-learning-review.json"), "utf8")), proposals, { baseDir: requests, recordedAt: at(10) });
+    await propose(ledger, JSON.parse(await readFile(join(prev, "koukemo-learning-review.json"), "utf8")), proposals, { baseDir: prev, recordedAt: at(10) });
     // 前の intent のゲートの承認があっても、単独では採択しない
     const waiting = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 11, ["koukemo-learning-review"])]);
     expect(waiting.pending.map((p) => p.stage)).toEqual(["koukemo-learning-review"]);
     const seeds = await pendingLearnings(proposals);
-    expect(seeds).toMatchObject({ pending: true, request: "koukemo-learning-review.json" });
+    // 次の intent の依頼のフォルダから extends で書ける相対パス
+    expect(seeds).toMatchObject({ pending: true, intent: "intent-a", request: "../intent-a/koukemo-learning-review.json" });
     expect(seeds.learnings.map((l: any) => [l.key, l.recommendedChange])).toEqual([["L1", "Seed: visitors can book"], ["L2", "keep"]]);
 
     // 次の intent：種 L1 を Goal にし、学びの要求を extends で取り込む
-    await write(requests, "intent-capture.json", {
-      format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "intent-capture", workUnit: "K1.1" }, adoptedWith: "approval-handoff",
-      extends: ["koukemo-learning-review.json"],
+    await write(next, "intent-capture.json", {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { intent: "intent-b", stage: "intent-capture", workUnit: "K1.1" }, adoptedWith: "approval-handoff",
+      extends: [seeds.request],
       elements: [
         { key: "G2", type: "core.goal", attributes: { statement: "visitors can book", beneficiaries: ["b"], scope: "s" } },
         { key: "I2", type: "core.intent", attributes: { motivation: "m", priority: "must" } },
@@ -617,8 +620,8 @@ describe("学びから次の intent へ（R4.3）", () => {
         { relation: "triggers", source: "L1", target: "G2" },
       ],
     });
-    const handoff = { format: PROPOSAL_REQUEST_FORMAT, aidlc: { stage: "approval-handoff", workUnit: "K1.3" }, extends: ["intent-capture.json"], elements: [] };
-    await propose(ledger, handoff as ProposalRequest, proposals, { baseDir: requests, recordedAt: at(20) });
+    const handoff = { format: PROPOSAL_REQUEST_FORMAT, aidlc: { intent: "intent-b", stage: "approval-handoff", workUnit: "K1.3" }, extends: ["intent-capture.json"], elements: [] };
+    await propose(ledger, handoff as ProposalRequest, proposals, { baseDir: next, recordedAt: at(20) });
     // 次の intent の監査記録には、その intent のゲートしかない
     const result = await adoptApproved(ledger, proposals, [gate("GATE_APPROVED", 21, ["approval-handoff"])]);
     expect(result.adopted.map((p) => p.stage)).toEqual(["approval-handoff"]);
@@ -628,6 +631,17 @@ describe("学びから次の intent へ（R4.3）", () => {
     expect(learnings.every((l: any) => l.aidlc.stage === "koukemo-learning-review")).toBe(true);
     expect((await pendingLearnings(proposals)).pending).toBe(false);
     expect((await status(ledger)).valid).toBe(true);
+  });
+
+  test("古い置き方（requests/ の直下）の学びの依頼も、次の intent のフォルダからの相対パスで示す", async () => {
+    await initLedger(ledger, { humanName: "tester" });
+    const flat = join(proposals, "requests");
+    await write(flat, "koukemo-learning-review.json", {
+      format: PROPOSAL_REQUEST_FORMAT, aidlc: { intent: "old", stage: "koukemo-learning-review", workUnit: "K4.2" }, adoptedWith: "approval-handoff",
+      elements: [{ key: "L1", type: "core.learning", attributes: { insight: "i1", confidence: "low", recommendedChange: "keep" } }],
+    });
+    await propose(ledger, JSON.parse(await readFile(join(flat, "koukemo-learning-review.json"), "utf8")), proposals, { baseDir: flat, recordedAt: at(10) });
+    expect(await pendingLearnings(proposals)).toMatchObject({ pending: true, request: "../koukemo-learning-review.json" });
   });
 });
 
