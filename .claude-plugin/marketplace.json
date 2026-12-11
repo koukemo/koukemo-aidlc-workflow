@@ -11,7 +11,7 @@
     {
       "name": "koukemo",
       "source": "./marketplace/koukemo",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "description": "Records goals, decisions, verifications, observations and learnings from AI-DLC workflows into a Morivyx ledger. Proposals only; a person's approval at the AI-DLC gate adopts them. Unofficial; not affiliated with AWS.",
       "author": {
         "name": "koukemo",
