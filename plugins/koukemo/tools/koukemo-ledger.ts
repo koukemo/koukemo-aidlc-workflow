@@ -555,13 +555,14 @@ export function readGateEvents(base = projectDir()): GateEvent[] {
     }));
 }
 
-type AdoptOutcome = { proposal: string; stage: string; unit?: string; proposedAt: string };
+type AdoptOutcome = { proposal: string; stage: string; unit?: string; proposedAt: string; supersededBy?: string };
 
 /**
  * 承認されたステージの提案だけを採択する（R2.5）。
  * - ステージごとに最新の提案だけが対象。それより古い提案は superseded/ へ移し、採択しない
  * - adoptedWith のある提案は単独では採択しない。そのステージの提案が後にできたら superseded/ へ移す
  * - 提案の後の最初のゲートの結果が承認なら採択して adopted/ へ、差し戻しなら rejected/ へ移す
+ *   （新しい提案に置き換えられた提案でも、その前にゲートで差し戻されていれば rejected/ へ移す）
  * - ゲートの結果がまだなければ、そのまま残す
  * 採択は提案の古い順に行う。台帳が提案の後に進んでいても、要素がすべて新規作成なら基にする版を付け替えて採択する。
  * 失敗した提案は残して報告する。
@@ -612,6 +613,17 @@ export async function adoptApproved(ledger: string, proposalsDir: string, gateEv
       continue;
     }
     const carrier = item.proposal.adoptedWith && latest.get(slot(item.proposal.adoptedWith));
+    if (latest.get(slot(item.stage, item.unit)) !== item && !item.proposal.adoptedWith) {
+      // 新しい提案に置き換えられる前に、ゲートで差し戻されていたなら rejected/ に移す（差し戻した事実を残す）
+      const newer = latest.get(slot(item.stage, item.unit))!;
+      const rejectedAt = gatesOf(item).find((e) => e.event === "GATE_REJECTED"
+        && seconds(e.timestamp) > seconds(item.proposedAt) && seconds(e.timestamp) <= seconds(newer.proposedAt));
+      if (rejectedAt) {
+        await move(item.file, "rejected");
+        result.rejected.push({ ...outcome(item), supersededBy: newer.file });
+        continue;
+      }
+    }
     if (latest.get(slot(item.stage, item.unit)) !== item || (carrier && Date.parse(carrier.proposedAt) > Date.parse(item.proposedAt))) {
       await move(item.file, "superseded");
       result.superseded.push(outcome(item));
