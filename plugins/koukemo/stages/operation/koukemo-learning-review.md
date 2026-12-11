@@ -179,9 +179,9 @@ ends. Describe proposals awaiting adoption in the learning review.
 Run `{{INVOKE}} koukemo-ledger audit-report --guide <guide.json> --output <report.html>`
 with both paths in this stage's record directory. Use `koukemo-audit-map.html`
 for the first report and use a new file name for a revised report. Share the
-HTML path and one thing the person can verify by opening a branch. The report
-uses the current ledger; the newly proposed learnings keep the adoption
-schedule described above. If there is no readable ledger or no relevant
+HTML path and one thing the person can verify by opening a branch. The map
+shows the current ledger. The new proposals follow the adoption schedule in
+Step 4. If there is no readable ledger or no relevant
 approved record, record that in the learning review and continue.
 
 ### Step 6: Completion Handoff
