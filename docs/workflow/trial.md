@@ -10,7 +10,7 @@
 
 ## 準備
 
-1. 上流の`aidlc`を導入します（[開発環境](../development.md)）。
+1. 上流の`aidlc`を導入します（[開発環境](../development.md)）。作るプロジェクトでBunを使うなら、単体のBunも導入します（`aidlc`に内蔵のBunはプロジェクトのテストに使えません。[導入](../install.md)）。
 2. このリポジトリでプラグインをbuildし、Claude Codeに導入します。
 
    ```sh
