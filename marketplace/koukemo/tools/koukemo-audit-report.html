@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>判断と根拠をたどる｜Morivyxの根拠マップ</title>
+<style>
+:root{color-scheme:light;--ink:#25223c;--quiet:#595570;--page:#f7f5fa;--panel:#fff;--line:#d9d4e4;--violet:#553d98;--violet-pale:#eee9fa;--blue:#254f76;--blue-pale:#e6eff8;--caution:#713e16;--caution-pale:#f8eddf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.65 "Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
+main,footer{width:min(1160px,calc(100% - 48px));margin-inline:auto}
+header{padding:44px 0 24px;border-bottom:1px solid var(--line)}
+header h1{font:720 clamp(1.85rem,3.2vw,3rem)/1.27 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.005em;margin:0 0 10px}
+p{margin:0 0 10px}
+header p{max-width:58ch;color:var(--quiet)}
+.jump{font-size:.86rem}
+h2,h3,h4{line-height:1.36;margin:0 0 10px}
+h2{font-size:1.28rem}
+h3{font-size:1rem}
+a{color:var(--violet);text-decoration-thickness:1px;text-underline-offset:.17em}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.decision-control{position:sticky;z-index:3;top:0;display:flex;align-items:center;gap:6px;margin:9px 0 13px;padding:6px 0;background:var(--page)}
+.decision-control label,.eyeline{font-weight:600;color:var(--quiet);font-size:.79rem}
+.decision-control select{max-width:260px;min-width:0;flex:1;min-height:42px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 7px}
+.decision-control button,.map-tools button{min-width:42px;min-height:42px;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.decision-control button:disabled{color:var(--quiet);opacity:.55;cursor:default}
+.brief{padding:0 0 15px}
+.brief header{padding:0;border:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.brief header h2{font-size:1.42rem;margin:0}
+.review{font-size:.78rem;line-height:1.45;background:var(--blue-pale);color:var(--blue);padding:4px 8px;border-radius:3px}
+.review.attention{background:var(--caution-pale);color:var(--caution)}
+.brief p{margin:7px 0 0;font-size:.91rem}
+.brief .read-label{color:var(--violet);font-weight:700}
+.decision-notes{border-top:1px solid var(--line);padding-top:8px;margin-top:13px}
+.decision-notes p{font-size:.88rem;margin:6px 0 9px}
+.decision-notes strong{display:block}
+.workbench{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+.trace,.inspect{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:18px;min-width:0}
+.trace p,.inspect p,.inspect dd,.inspect li{font-size:.89rem}
+.trace > p{color:var(--quiet)}
+.route-area{display:grid;gap:7px;margin:15px 0}
+.route-area label{font-weight:700;font-size:.87rem}
+.route-area select{border:1px solid var(--line);background:var(--page);border-radius:3px;padding:7px 8px;min-height:44px;width:100%}
+.map-tools{display:flex;align-items:center;gap:5px;margin:9px 0 7px}
+.map-tools button:nth-child(3){padding-inline:7px;font-size:.76rem}
+#map-zoom{margin-left:auto;font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--quiet)}
+.map-frame{height:365px;position:relative;overflow:hidden;touch-action:none;border:1px solid var(--line);border-radius:4px;background-color:#f4f1fa;background-image:radial-gradient(#d9d1e6 1px,transparent 1px);background-size:15px 15px;cursor:grab}
+.map-frame.dragging{cursor:grabbing}
+.map-world{position:absolute;top:0;left:0;transform-origin:top left}
+#map-lines,#map-nodes{position:absolute;inset:0}
+#map-nodes{pointer-events:none}
+.map-node{position:absolute;display:grid;align-content:center;gap:2px;pointer-events:auto;text-align:left;overflow-wrap:anywhere;min-height:43px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 7px;font-size:12px;font-weight:700;line-height:1.34}
+.map-node span{font-size:10px;font-weight:600;color:var(--quiet)}
+.map-node strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.18}
+.map-node[data-type="decision"]{border-color:var(--violet);border-left-width:4px;background:#eee9f8}
+.map-node[data-type="artifact"]{border-left:3px solid var(--blue)}
+.map-node[aria-pressed="true"]{border-color:var(--violet);background:#e8defa;box-shadow:0 0 0 2px #d0bdea}
+.map-node:focus-visible{z-index:2}
+.map-caption{margin:6px 0 4px;color:var(--quiet)}
+.route-details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+#trace-title,#inspection{scroll-margin-top:62px}
+.route{display:flex;align-items:stretch;isolation:isolate;min-width:0;margin:14px 0;border-radius:3px;padding:12px 9px;background:var(--page)}
+.route-node,.route-edge{min-width:0}
+.route-node{flex:1;display:grid;align-content:start;gap:5px;text-align:left;font-weight:700;font-size:.88rem;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:8px 9px;overflow-wrap:anywhere}
+.route-node span{font-size:.72rem;color:var(--quiet)}
+.route-node[data-type="decision"]{border-top:2px solid var(--violet)}
+.route-node[data-type="artifact"]{border-top:2px solid var(--blue)}
+.route-node[aria-pressed="true"]{border-color:var(--violet);box-shadow:inset 0 -3px var(--violet);background:var(--violet-pale)}
+.route-edge{align-self:center;flex:0 0 clamp(52px,7vw,86px);display:flex;flex-direction:column;align-items:center;gap:1px;justify-content:center;padding:4px;border:1px solid transparent;border-radius:3px;background:transparent;color:var(--violet);text-align:center;font-size:.7rem;line-height:1.28;word-break:auto-phrase;overflow-wrap:anywhere}
+.route-edge[aria-pressed="true"]{border-color:var(--violet);background:var(--violet-pale)}
+.arrow{font-size:1.52rem;line-height:1}
+.arrow-vertical{display:none}
+.route[data-long="true"]{flex-direction:column;align-items:stretch}
+.route[data-long="true"] .route-edge{flex:auto;min-height:40px}
+.route[data-long="true"] .arrow-horizontal{display:none}
+.route[data-long="true"] .arrow-vertical{display:inline}
+.inspect{border-top:3px solid var(--violet);min-height:290px}
+.inspect h2{margin-top:2px;overflow-wrap:anywhere}
+.inspect dl{margin:12px 0}
+.inspect dt{font-weight:700;font-size:.82rem;margin-top:11px}
+.inspect dd{margin:2px 0 0;overflow-wrap:anywhere}
+.inspect ul{margin:2px 0 0;padding-left:1.2em}
+.inspect .cite{font-size:.8rem;padding-top:10px;border-top:1px solid var(--line)}
+.explore{margin:20px 0;display:grid;gap:12px}
+.explore details,footer details{border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:650}
+.explorer{padding:12px 0}
+.explorer > div{display:grid;gap:6px}
+.explorer button{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:3px;min-height:42px;padding:6px 9px;overflow-wrap:anywhere}
+.explorer button:hover{border-color:var(--violet)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;margin:8px 0}
+.legend dt{font-weight:700;font-size:.89rem}
+.legend dd{margin:0;color:var(--quiet);font-size:.84rem}
+.provenance{font-size:.84rem;overflow-wrap:anywhere}
+footer{padding:6px 0 24px}
+@media(max-width:900px){.workbench{grid-template-columns:minmax(0,1fr)}.inspect{min-height:0}.route-edge{flex-basis:75px}}
+@media(max-width:620px){main,footer{width:calc(100% - 24px)}header{padding-top:20px;padding-bottom:12px}.brief header h2{font-size:1.14rem}.brief p{font-size:.84rem}.trace,.inspect{padding:9px}.map-frame{height:350px}.route{flex-direction:column;align-items:stretch;padding:8px}.route-edge{flex:auto;align-self:center;min-height:40px;flex-direction:row;gap:5px}.arrow-horizontal{display:none}.arrow-vertical{display:inline}.legend{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>判断と根拠をたどる</h1>
+<p>過去の判断をひとつ選び、何が確認済みか、どの資料でもう一度確かめられるかを読みます。</p>
+<a href="#trace-title" class="jump">根拠の図へ</a>
+</header>
+<nav class="decision-control" aria-label="監査する判断">
+<label for="decision-selector">判断</label>
+<button type="button" id="decision-prev" aria-label="前の判断">‹</button>
+<select id="decision-selector"></select>
+<button type="button" id="decision-next" aria-label="次の判断">›</button>
+</nav>
+<section id="brief" class="brief" aria-labelledby="question">
+<header><h2 id="question"></h2><span id="review" class="review"></span></header>
+<p><span class="read-label">ここを監査する</span>　<span id="check"></span></p>
+</section>
+<div class="workbench">
+<section class="trace" aria-labelledby="trace-title">
+<h2 id="trace-title">根拠マップ</h2>
+<p id="map-instructions">枝や線を選んで説明を読みます。背景をドラッグするか、図にフォーカスして矢印キーで移動できます。</p>
+<div class="map-tools" role="group" aria-label="根拠マップの表示">
+<button type="button" id="map-out" aria-label="縮小">−</button>
+<button type="button" id="map-in" aria-label="拡大">＋</button>
+<button type="button" id="map-fit">全体を表示</button>
+<output id="map-zoom" aria-live="polite"></output>
+</div>
+<div id="map-frame" class="map-frame" role="region" aria-label="操作できる根拠マップ" aria-describedby="map-instructions" tabindex="0">
+<div id="map-world" class="map-world"><canvas id="map-lines" aria-hidden="true"></canvas><div id="map-nodes"></div></div>
+</div>
+<p class="map-caption"><a href="#inspection">選んだ記録の説明へ</a></p>
+<details class="route-details"><summary>選んだ経路とすべての関係</summary>
+<div class="route-area"><label for="route-picker">たどる関係</label><select id="route-picker"></select></div>
+<div id="route" class="route" aria-label="選択した参照の経路"></div>
+<p id="route-foot"></p>
+</details>
+<details class="decision-notes" open><summary>記録に残る判断とMorivyxでできること</summary>
+<p><strong>記録に残る判断</strong><span id="conclusion"></span></p>
+<p><strong>Morivyxでできること</strong><span id="value"></span></p>
+</details>
+</section>
+<aside class="inspect" id="inspection" aria-label="選んだ記録の説明" aria-live="polite"></aside>
+</div>
+<section class="explore" aria-label="追加の確認">
+<details id="neighbors"><summary id="neighbor-title">選んだノードに接続する関係</summary><div class="explorer" id="neighbor-content"></div></details>
+<details><summary>ノードと関係の意味</summary><dl class="legend" id="legend"></dl></details>
+</section>
+</main>
+<footer>
+<details><summary>グラフの出典と検査値</summary><div class="provenance" id="provenance"></div></details>
+</footer>
+<script type="application/json" id="graph-data">__MORIVYX_GRAPH_DATA__</script>
+<script>
+__MORIVYX_GRAPH_SCRIPT__
+</script>
+</body>
+</html>

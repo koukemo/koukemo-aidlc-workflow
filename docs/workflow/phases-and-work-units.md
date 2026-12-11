@@ -230,13 +230,13 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | --- | --- |
 | 目的 | 観測と検証から理解の変化を取り出し、次のGoal・判断・知識への提案にする |
 | 実現方法 | 新ステージ：`koukemo-learning-review`（運用フェーズの最後。`feedback-optimization`の後） |
-| 入力 | K3.2の検証記録、K4.1の観測記録、上流の`feedback-loop`、K2.2の判断ログ、K1.2の判定基準、上流の学び（learnings）の記録、`koukemo-ledger trace`の結果 |
-| 成果物 | `koukemo-learning-review`（学び、根拠、確からしさ、次の意図の種、見直す判断） |
+| 入力 | K3.2の検証記録、K4.1の観測記録、上流の`feedback-loop`、K2.2の判断ログ、K1.2の判定基準、上流の学び（learnings）の記録、`koukemo-ledger trace`の結果、現在の台帳の版と関係 |
+| 成果物 | `koukemo-learning-review`（学び、根拠、確からしさ、次の意図の種、見直す判断）。対応する採択済み記録があれば、監査する点と根拠を操作できる根拠マップ（HTML） |
 | 台帳への提案 | `core.learning`（`insight`・`confidence`・`recommendedChange`）、根拠への`supported_by`（観測・成果物）と`derived_from`（検証）。人の選択に応じて、判断を今見直すなら新しいDecisionと`supersedes`、後で見直すなら既存の判断・Goalへの`triggers`。要求は`koukemo/proposals/requests/koukemo-learning-review.json` |
 | 人の判断 | 学びごとに「次の意図の種にする／判断を今見直す／見直す印を付ける／学びとして残す／残さない」を質問ファイルで選ぶ |
 | 採択 | 要求に`adoptedWith: approval-handoff`を付ける。次のintentの`intent-capture`が`koukemo-ledger seeds`で採択待ちの学びを見つけて要求を`extends`で取り込み、そのintentの構想の承認で一緒に採択する。前のintentの監査記録は、選んでいるintentからは読めないため（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)、R4.3） |
 | 次の意図の種 | 学びの`recommendedChange`に`Seed:`で始めて書く。次の`intent-capture`が質問として示し、人が受け入れた種だけをGoalにして、学びから`triggers`でつなぐ。学びの提案には新しいGoalを入れない |
-| 実装 | `stages/operation/koukemo-learning-review.md`、テンプレート`memory/templates/koukemo-learning-review.md` |
+| 実装 | `stages/operation/koukemo-learning-review.md`、`memory/templates/koukemo-learning-review.md`、`tools/koukemo-audit-guide.md` |
 
 上流の学びの仕組み（`stage-protocol-learnings`）は、ワークフローの規則を育てるためのものです。
 K4.2は、プロダクトの目標と判断を見直すためのもので、目的が違います。両方を使います。

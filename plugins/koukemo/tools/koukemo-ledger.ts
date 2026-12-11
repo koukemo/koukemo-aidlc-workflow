@@ -11,6 +11,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { auditIndex, writeAuditReport } from "./koukemo-audit-report.ts";
 import { disclosureCheck, disclosureStatus, setVisibility } from "./koukemo-disclosure.ts";
 import * as kernel from "./koukemo-vendor/morivyx-kernel.js";
 
@@ -898,6 +899,9 @@ const USAGE = `usage: aidlc koukemo-ledger <command> [options]
   adopt   <proposal.json> [--ledger <dir>] [--approver <actor-id>]      承認した提案を採択する
   status  [--ledger <dir>]                                              台帳の状態
   list    [--ledger <dir>] [--type <type>]                              台帳の要素（関係を除く）の一覧
+  audit-index [--ledger <dir>]                                         監査用の台帳の版・要素・関係を読む
+  audit-report --guide <guide.json> --output <report.html> [--ledger <dir>]
+          台帳の根と説明を照合して操作できる根拠マップを書く
   trace   [--ledger <dir>] [--proposals <dir>]                          追跡の点検（検証のない判定基準など）
   seeds   [--proposals <dir>]                                           採択を待っている学び（次の intent の種）
   disclosure [--set public|private]                                     公開範囲（K0.2）を示す・決める
@@ -976,6 +980,13 @@ export async function main(argv: string[]): Promise<number> {
     result = await pendingLearnings(flags.get("proposals") ?? defaults.proposals);
   } else if (command === "list" && positional.length === 0) {
     result = await list(ledger, { type: flags.get("type") });
+  } else if (positional.length === 0 && (command === "audit-index" ||
+      (command === "audit-report" && flags.has("guide") && flags.has("output")))) {
+    await assertValid(ledger, "AUDIT_GRAPH_INVALID");
+    const index = auditIndex(await packageReader.readGraphPackage(ledger));
+    result = command === "audit-index" ? index : await writeAuditReport(
+      index, await readJson(fromProject(flags.get("guide")!)), ledger, fromProject(flags.get("output")!),
+    );
   } else if (command === "paths" && positional.length === 0) {
     result = { ledger, proposals: flags.get("proposals") ?? defaults.proposals };
   } else {

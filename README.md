@@ -23,7 +23,34 @@ AI-DLC（AI-Driven Development Life Cycle）のワークフローに、[Morivyx]
 - 運用で、観測を証拠として残し、学びを次のintentの種にします。
 - 公開するプロジェクトでは、公開前に個人情報・秘密情報・内部の名前が入っていないかを点検します。
 
-導入と使い方は[導入と使い方](docs/install.md)を参照してください。
+## Morivyxをプロジェクトに組み込む
+
+対象はAI-DLC Workflowsの `aidlc v2.12.0` と、Gitで管理しているプロジェクトです。プラグインにはMorivyxの中核が同梱されています。上流の導入と検査値の照合は、[導入と使い方](docs/install.md)を参照してください。
+
+```sh
+claude plugin marketplace add koukemo/koukemo-aidlc-workflow
+cd <対象のプロジェクト>
+claude plugin install koukemo@koukemo-aidlc-workflow --scope project
+aidlc config
+```
+
+Claude Codeを起動すると、セッション開始時にAI-DLCへプラグインが組み込まれます。`aidlc engine plugin list` で `koukemo` が `current` と表示されることを確認し、`/aidlc` から `koukemo-personal` で進めます。初期化ステージが `koukemo/ledger` に台帳を用意します。組み込み済みのプロジェクトで台帳を手動で準備する場合は、`aidlc koukemo-ledger ensure` を実行します。
+
+人がステージを承認した提案は、後続の `adopt-approved` で台帳へ採択されます。`aidlc koukemo-ledger status` で台帳の版と検査値を確認できます。
+
+## Morivyxを使う場合と使わない場合
+
+| 確認したいこと | Morivyxなし（標準のAI-DLC） | Morivyxあり（このプラグイン） |
+| --- | --- | --- |
+| 何を選び、なぜ選んだか | ステージの成果物と承認履歴を読み合わせる | 採択した判断から、比較した案と根拠の資料をたどる |
+| 何を実際に確かめたか | 判定基準とテスト結果を成果物ごとに照合する | 判定基準から検証結果をたどり、`trace` でつながっていない箇所を確認する |
+| 後から判断を見直す | 関連する成果物を探し、当時の記述を確認する | 学習レビューの根拠マップで、監査する点と該当する記録を同じ画面から確認する |
+
+### 根拠マップを開く
+
+学習レビューでは、何を決めたか、監査でどこを見るか、Morivyxのどのつながりで確かめられるかを記録します。生成されたHTMLでは、判断を選び、根拠・異論・別案の枝から原記録に進めます。図は拡大縮小と移動ができます。
+
+手動で作成する場合は、`aidlc koukemo-ledger audit-index` の版と関係を使って説明を用意し、`aidlc koukemo-ledger audit-report --guide <説明.json> --output <根拠マップ.html>` を実行します。説明の書式と各項目は[根拠マップの説明書式](plugins/koukemo/tools/koukemo-audit-guide.md)を参照してください。
 
 ## 文書
 

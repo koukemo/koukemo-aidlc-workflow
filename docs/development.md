@@ -139,6 +139,8 @@ aidlc koukemo-ledger list --type core.goal         # 台帳の要素（関係を
 aidlc koukemo-ledger adopt-approved             # ゲートで承認されたステージの提案だけを採択する
 aidlc koukemo-ledger record-execution --manifest <source-manifest.json>   # 単位の実行と成果物を提案する（K3.1）
 aidlc koukemo-ledger trace                      # たどれない判定基準・成果物・要求・計画・観測を挙げる（K3.3、助言）
+aidlc koukemo-ledger audit-index                # 根拠マップに使える台帳の版・要素・関係を読む
+aidlc koukemo-ledger audit-report --guide <説明.json> --output <根拠マップ.html>
 aidlc koukemo-ledger seeds                      # 採択を待っている学び（次のintentの種、R4.3）
 aidlc koukemo-ledger disclosure [--set public|private]   # 公開範囲を示す・決める（K0.2）
 aidlc koukemo-ledger disclosure-check           # 公開前の点検（K3.4）。public のときだけ点検する

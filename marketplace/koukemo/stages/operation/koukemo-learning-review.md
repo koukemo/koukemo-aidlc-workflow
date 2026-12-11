@@ -164,19 +164,40 @@ the revised work before presenting the gate. The proposal made before the
 change request is rejected with it, and one made after the approval is not
 adopted until a later approval.
 
-### Step 5: Completion Handoff
+### Step 5: Write a Morivyx Evidence Map
+
+Run `{{INVOKE}} koukemo-ledger audit-index` and use its `rootDigest`, node IDs
+and relation IDs. Read `koukemo-audit-guide.md` beside the installed
+`koukemo-ledger.ts` in the harness tools directory. Follow it to write
+`koukemo-audit-guide.json` in this stage's record directory.
+Choose the approved decisions or Goals relevant to the review. For each, state
+the recorded conclusion, what a person should check, and which Morivyx link
+or recorded comparison makes that check possible. Choose actual paths to
+evidence, challenges or alternatives. State missing evidence where the record
+ends. Describe proposals awaiting adoption in the learning review.
+
+Run `{{INVOKE}} koukemo-ledger audit-report --guide <guide.json> --output <report.html>`
+with both paths in this stage's record directory. Use `koukemo-audit-map.html`
+for the first report and use a new file name for a revised report. Share the
+HTML path and one thing the person can verify by opening a branch. The report
+uses the current ledger; the newly proposed learnings keep the adoption
+schedule described above. If there is no readable ledger or no relevant
+approved record, record that in the learning review and continue.
+
+### Step 6: Completion Handoff
 
 Hand completion to `stage-protocol.md` via
 `{{INVOKE}} engine orchestrate report --stage koukemo-learning-review --result <outcome>`.
 That `report` call owns every lifecycle transition and advancement; never
 perform one in prose, and never narrate this bookkeeping to the user.
 
-### Step 6: Present Completion & Request Approval
+### Step 7: Present Completion & Request Approval
 
 Completion emoji: :seedling:
 - The learnings kept, each with where it goes, and the candidates the person
   chose not to keep
 - The seeds for the next intent and the decisions to revisit
+- The evidence map path and a check the person can make there, when produced
 - The path of the proposal file `koukemo-ledger propose` printed; it enters the
   ledger with the next intent's ideation proposal, after that intent's
   approval handoff

@@ -161,6 +161,24 @@ check_harness() {
   in_sync koukemo-ledger adopt-approved | grep -q '"stage": "check-stage"' || { echo "NG: 承認した提案を採択しません（$harness）" >&2; exit 1; }
   [ "$(goal_count)" -eq 1 ] || { echo "NG: 承認した提案が台帳にありません（$harness）" >&2; exit 1; }
   echo "OK: 監査記録の承認だけを根拠に採択し、差し戻した提案は台帳に入りません（$harness）"
+  # 配布後のツールから、説明書式とHTMLの生成資材を参照できることを確認する。
+  test -f "$sync_dir/.$harness/tools/koukemo-audit-guide.md"
+  mkdir -p "$sync_dir/rec"
+  in_sync koukemo-ledger audit-index | bun_exec -e '
+    const { rootDigest, nodes } = JSON.parse(await Bun.stdin.text());
+    const goal = nodes.find(node => node.type === "core.goal");
+    if (goal?.review !== "approved") process.exit(1);
+    console.log(JSON.stringify({
+      format: "koukemo.audit-guide/0.1", graphRoot: rootDigest, cases: [{
+        record: goal.id, question: "目標は何か", conclusion: "架空の目標を採択した",
+        check: "台帳の記録を開く", value: "採択済みの版を確認できる", routes: [],
+      }],
+    }));
+  ' > "$sync_dir/rec/audit-guide.json"
+  in_sync koukemo-ledger audit-report --guide rec/audit-guide.json --output rec/audit-map.html >/dev/null
+  grep -qF 'id="map-frame"' "$sync_dir/rec/audit-map.html"
+  echo "OK: 組み込み後の台帳から根拠マップを生成できます（$harness）"
+
   # K3.1：本物の source-manifest.json から実行と成果物を提案し、単位つきのゲートで採択する
   mkdir -p "$sync_dir/src" "$sync_dir/rec"
   printf 'export const x = 1;\n' > "$sync_dir/src/x.ts"

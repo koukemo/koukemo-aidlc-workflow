@@ -98,12 +98,16 @@ aidlc koukemo-ledger status                    # 台帳の状態
 aidlc koukemo-ledger list --type core.goal     # 採択済みの要素（型で絞れる）
 aidlc koukemo-ledger adopt-approved            # 承認されたステージの提案を採択する
 aidlc koukemo-ledger trace                     # たどれない判定基準・成果物・要求・計画・観測を挙げる
+aidlc koukemo-ledger audit-index               # 監査用の台帳の版・要素・関係を読む
+aidlc koukemo-ledger audit-report --guide <説明.json> --output <根拠マップ.html>
 aidlc koukemo-ledger seeds                     # 採択を待っている学び（次の意図の種）
 aidlc koukemo-ledger disclosure                # 公開範囲
 aidlc koukemo-ledger disclosure-check          # 公開前の点検
 ```
 
 すべてのコマンドと仕組みは[開発環境](development.md)にあります。
+
+根拠マップは、学習レビューで取り上げた判断や目標を、台帳の版と結び付けて開くHTMLです。手動で出力する場合は、[説明書式](../plugins/koukemo/tools/koukemo-audit-guide.md)を使います。HTMLにはプロジェクトの台帳の記録が含まれます。共有する場合は、内容と公開範囲を確認してください。
 
 ## 外す
 
