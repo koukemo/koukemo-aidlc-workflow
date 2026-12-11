@@ -3,7 +3,7 @@
 #   0. 単体試験  1. validate
 #   ハーネスごとに 2. test（使い捨てのプロジェクト）  3. build
 #   4. build 出力の組み込みとスコープ所属の照合  4b. 同梱した kernel
-#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4e. 学びから次の intent へ  4f. 公開前の点検  5. doctor
+#   4c. plugin sync での導入と台帳のコマンド  4d. 承認ゲートと採択  4d2. センサーの実行  4e. 学びから次の intent へ  4f. 公開前の点検  5. doctor
 #   6. 配布用の build の一致
 # 使い方: scripts/check.sh
 # 環境変数: HARNESSES  検査するハーネス（既定: "claude codex"）
@@ -179,6 +179,20 @@ check_harness() {
   traced=$(in_sync koukemo-ledger trace)
   printf '%s\n' "$traced" | grep -q '"pass": false' && printf '%s\n' "$traced" | grep -q 'code-generation:u1-check/A0' || { echo "NG: 追跡の点検が検証のない成果物を挙げません（$harness）" >&2; printf '%s\n' "$traced" >&2; exit 1; }
   echo "OK: 追跡の点検が検証のない成果物を挙げます（$harness）"
+
+  step "4d2. プラグインのセンサーを AI-DLC のセンサーの実行器から動かす（$harness）"
+  # AI-DLC はセンサーを aidlc に組み込まれた実行器の中で動かす。そこで動かないと、センサーは
+  # SENSOR_COULD_NOT_RUN になり、何も点検しない（#69）
+  in_sync koukemo-ledger disclosure --set public >/dev/null
+  # センサーは intents/ の下の成果物に反応する（matches）
+  mkdir -p "$sync_dir/check/intents/out"
+  printf '# out\n' > "$sync_dir/check/intents/out/out.md"
+  for id in koukemo-trace koukemo-disclosure; do
+    fired=$(in_sync engine sensor fire "$id" --stage build-and-test --output-path check/intents/out/out.md)
+    printf '%s\n' "$fired" | grep -q '"result":"\(passed\|failed\)"' || { echo "NG: センサー $id が実行器の中で動きません（$harness）" >&2; printf '%s\n' "$fired" >&2; exit 1; }
+  done
+  echo "OK: koukemo-trace と koukemo-disclosure が AI-DLC のセンサーの実行器の中で動きます（$harness）"
+  rm -f "$sync_dir/koukemo/disclosure.json" # 4f は公開範囲が未定義の状態から始める
 
   step "4e. 学びから次の intent へ（$harness・本物の監査記録・R4.3）"
   # 前の intent の最後のゲート（学びの振り返り）は、次の intent の監査記録からは見えない。

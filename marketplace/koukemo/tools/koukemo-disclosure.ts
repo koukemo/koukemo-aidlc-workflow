@@ -2,7 +2,8 @@
 // - 区分と除外は <project>/koukemo/disclosure.json に置く（公開してよい内容だけ）
 // - 禁止語句は <project>/koukemo/local/disclosure-terms.txt に人が書く。この場所は自身の .gitignore で Git から外す
 // - 点検は Git で公開されるファイル（追跡中と、無視されていない未追跡のもの）を読む。見つけた文字列は伏せて返す
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 
@@ -89,6 +90,39 @@ export async function disclosureStatus(base: string) {
 }
 
 /** Git で公開されるファイル。Git が使えなければ、.git・node_modules を除いてたどる。 */
+/**
+ * AI-DLC とそのプラグインが導入したファイル（tools/data の aidlc-manifest.json と plugin-owned-*.json に
+ * パスと SHA-256 がある）。利用者の書いたものではなく、上流の試験用の値や同梱した依存の作者表示を含むので、
+ * 記録どおりの内容のままなら点検しない。書き換えられていれば点検する（#69）。
+ */
+function installedFiles(base: string): Map<string, string> {
+  const installed = new Map<string, string>();
+  let roots: string[] = [];
+  try {
+    roots = readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith(".") && e.name !== ".git").map((e) => e.name);
+  } catch {
+    return installed;
+  }
+  for (const root of roots) {
+    const data = join(base, root, "tools", "data");
+    if (!existsSync(data)) continue;
+    for (const name of readdirSync(data)) {
+      if (name !== "aidlc-manifest.json" && !/^plugin-owned-.+\.json$/.test(name)) continue;
+      try {
+        const record = JSON.parse(readFileSync(join(data, name), "utf8"));
+        if (record?.files && !Array.isArray(record.files)) {
+          for (const [path, digest] of Object.entries(record.files)) if (typeof digest === "string") installed.set(path, digest);
+        } else if (Array.isArray(record?.files)) {
+          for (const entry of record.files) if (typeof entry?.path === "string" && typeof entry?.sha256 === "string") installed.set(entry.path, entry.sha256);
+        }
+      } catch {
+        // 読めない記録は使わない（点検する側に倒す）
+      }
+    }
+  }
+  return installed;
+}
+
 async function publishedFiles(base: string): Promise<string[]> {
   const git = Bun.spawnSync(["git", "-C", base, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], { stderr: "pipe" });
   let files: string[];
@@ -166,6 +200,8 @@ export async function disclosureCheck(base: string, options: { include?: string[
   const findings: string[] = [];
   let scanned = 0;
   let allowedCount = 0;
+  let installedCount = 0;
+  const installed = installedFiles(base);
   // include：リポジトリの外のテキスト（履歴の差分など）も同じ規則で読む。パスはそのまま出す
   // include で明示したものは大きさの上限をかけない（履歴の差分は大きくなる）
   const included = new Set(options.include ?? []);
@@ -182,6 +218,11 @@ export async function disclosureCheck(base: string, options: { include?: string[
     if (size > MAX_FILE_BYTES && !included.has(full)) continue;
     const bytes = readFileSync(full);
     if (bytes.subarray(0, 8000).includes(0)) continue; // バイナリ
+    const recorded = installed.get(path);
+    if (recorded && recorded === `sha256:${createHash("sha256").update(bytes).digest("hex")}`) {
+      installedCount += 1;
+      continue;
+    }
     scanned += 1;
     const lines = bytes.toString("utf8").split(/\r?\n/);
     lines.forEach((line, index) => {
@@ -204,6 +245,6 @@ export async function disclosureCheck(base: string, options: { include?: string[
   }
   return {
     pass: findings.length === 0, skipped: false, visibility: current.visibility,
-    findings, findings_count: findings.length, scanned_files: scanned, allowed: allowedCount, terms_count: terms.length,
+    findings, findings_count: findings.length, scanned_files: scanned, allowed: allowedCount, installed_unchanged: installedCount, terms_count: terms.length,
   };
 }

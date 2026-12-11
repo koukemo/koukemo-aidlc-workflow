@@ -8,7 +8,7 @@
     {
       "name": "koukemo",
       "source": ".",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "description": "Records goals, decisions, verifications, observations and learnings from AI-DLC workflows into a Morivyx ledger. Unofficial; not affiliated with AWS."
     }
   ]

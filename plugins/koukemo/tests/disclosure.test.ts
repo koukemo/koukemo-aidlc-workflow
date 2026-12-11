@@ -121,3 +121,25 @@ describe("公開前の点検（K3.4）", () => {
     expect(existsSync(join(project, "koukemo", "local", ".gitignore"))).toBe(true);
   });
 });
+
+describe("導入されたファイルの扱い（#69）", () => {
+  const sha = (text: string) => `sha256:${new Bun.CryptoHasher("sha256").update(text).digest("hex")}`;
+
+  test("AI-DLC とプラグインの記録どおりの導入物は点検せず、書き換えられたものは点検する", async () => {
+    await setVisibility(project, "public");
+    const upstream = "const sample = 'someone@example.jp';\n";
+    const vendored = "Author: a@example.jp\n";
+    await put(".claude/tools/aidlc-sample.ts", upstream);
+    await put(".claude/tools/koukemo-vendor/LICENSE.sample", vendored);
+    await put(".claude/tools/data/aidlc-manifest.json", JSON.stringify({ files: { ".claude/tools/aidlc-sample.ts": sha(upstream) } }));
+    await put(".claude/tools/data/plugin-owned-koukemo.json", JSON.stringify({ files: [{ path: ".claude/tools/koukemo-vendor/LICENSE.sample", sha256: sha(vendored) }] }));
+    const clean = await disclosureCheck(project);
+    expect(clean).toMatchObject({ pass: true, installed_unchanged: 2 });
+    // 利用者が書き換えたら、導入物でも点検する
+    await put(".claude/tools/aidlc-sample.ts", `${upstream}// changed\n`);
+    const changed = await disclosureCheck(project);
+    expect(changed.pass).toBe(false);
+    expect(changed.findings.some((f: string) => f.startsWith(".claude/tools/aidlc-sample.ts:1 "))).toBe(true);
+    expect(changed.installed_unchanged).toBe(1);
+  });
+});
