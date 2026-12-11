@@ -99,6 +99,7 @@ Claude Codeで`/aidlc`を実行し、作りたいものを書きます。スコ�
 aidlc koukemo-ledger status                    # 台帳の状態
 aidlc koukemo-ledger list --type core.goal     # 採択済みの要素（型で絞れる）
 aidlc koukemo-ledger adopt-approved            # 承認されたステージの提案を採択する
+aidlc koukemo-ledger discard <提案> --reason <理由>   # 採択しない提案を abandoned/ に移して理由を残す
 aidlc koukemo-ledger trace                     # たどれない判定基準・成果物・要求・計画・観測を挙げる
 aidlc koukemo-ledger seeds                     # 採択を待っている学び（次の意図の種）
 aidlc koukemo-ledger disclosure                # 公開範囲

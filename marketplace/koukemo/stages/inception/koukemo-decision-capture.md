@@ -70,7 +70,11 @@ audit trail records it, and leaves the rest alone; report in one line what it
 adopted, and name any proposal under `failed`.
 For each stage under `needs_reapproval`, tell the person that its revised
 work is not in the ledger: it was approved without a proposal made after the
-change request, so it needs a new proposal and another approval. Then run
+change request, so it needs a new proposal and another approval. When that
+stage cannot be approved again (its intent is finished), offer to set the
+leftover proposal aside with
+`{{INVOKE}} koukemo-ledger discard <proposal> --reason <why>`; it is never
+adopted. Then run
 `{{INVOKE}} koukemo-ledger list --type core.goal` to get the approved Goals and
 their stable IDs; an empty list means the ideation proposal has not been
 approved yet.

@@ -2,11 +2,11 @@
 //   BUN_BE_BUN=1 aidlc test plugins/koukemo/tests
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
-  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, ensureLedger, executionRequest, initLedger, list, pendingLearnings, propose, status, traceReport,
+  AIDLC_EXTENSION, LedgerError, PROPOSAL_REQUEST_FORMAT, adopt, adoptApproved, defaultPaths, discardProposal, ensureLedger, executionRequest, initLedger, list, pendingLearnings, propose, status, traceReport,
   type GateEvent,
   type ProposalRequest,
 } from "../tools/koukemo-ledger.ts";
@@ -840,3 +840,35 @@ describe("追記とステージの本文にある提案の要求の例", () => {
 
 // 試験用に台帳を複製する補助（未使用の警告を避けるため export）
 export const copyLedger = (from: string, to: string) => cp(from, to, { recursive: true });
+
+describe("discard（採択しない提案を片付ける）", () => {
+  beforeEach(async () => {
+    await initLedger(ledger, { humanName: "tester" });
+  });
+
+  test("直下の提案を abandoned/ に移して理由を残し、台帳は変えない。adopt-approved は以後数えない", async () => {
+    const { path } = await propose(ledger, request(), proposals);
+    const before = await snapshot(ledger);
+    const result = await discardProposal(proposals, path, "承認の後に出し直したため採択しない", "2026-01-01T00:00:00.000Z");
+    expect(result).toMatchObject({ format: "koukemo.discard/0.1", proposal: basename(path), reason: "承認の後に出し直したため採択しない" });
+    expect(await Bun.file(path).exists()).toBe(false);
+    expect(await Bun.file(join(proposals, "abandoned", basename(path))).exists()).toBe(true);
+    const note = JSON.parse(await readFile(join(proposals, "abandoned", basename(path).replace(/\.json$/, ".discard.json")), "utf8"));
+    expect(note.discardedAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(await snapshot(ledger)).toEqual(before);
+    const again = await adoptApproved(ledger, proposals, []);
+    expect([again.adopted, again.pending, again.rejected, again.superseded, again.failed].flat()).toHaveLength(0);
+  });
+
+  test("結果の決まった提案・理由のない片付け・提案でないファイルは拒む", async () => {
+    const { path } = await propose(ledger, request(), proposals);
+    await expectLedgerError(discardProposal(proposals, path, "  "), "REASON_REQUIRED");
+    await mkdir(join(proposals, "adopted"), { recursive: true });
+    const moved = join(proposals, "adopted", basename(path));
+    await rename(path, moved);
+    await expectLedgerError(discardProposal(proposals, moved, "理由"), "PROPOSAL_NOT_PENDING");
+    const other = join(proposals, "note.json");
+    await writeFile(other, "{}");
+    await expectLedgerError(discardProposal(proposals, other, "理由"), "PROPOSAL_INVALID");
+  });
+});
