@@ -875,14 +875,27 @@ export async function pendingLearnings(proposalsDir: string) {
       if (!latest || Date.parse(proposal.proposedAt) > Date.parse(latest.proposedAt)) [latest, file] = [proposal, name];
     }
   }
-  const request = join(root, "requests", `${LEARNING_STAGE}.json`);
   if (!latest) return { pending: false, learnings: [] };
+  // 依頼は intent ごとのフォルダ（requests/<intent>/）に置く（#71）。古い置き方（requests/ の直下）も読む。
+  // 返す request は、次の intent の依頼のフォルダ（requests/<次の intent>/）から extends で書ける相対パス
+  const intent = latest.aidlc?.intent as string | undefined;
+  const candidates = [
+    ...(intent ? [{ path: join(root, "requests", intent, `${LEARNING_STAGE}.json`), ref: `../${intent}/${LEARNING_STAGE}.json` }] : []),
+    { path: join(root, "requests", `${LEARNING_STAGE}.json`), ref: `../${LEARNING_STAGE}.json` },
+  ];
+  let requestRef: string | null = null;
+  for (const candidate of candidates) {
+    if (await exists(candidate.path)) {
+      requestRef = candidate.ref;
+      break;
+    }
+  }
   const learnings = (latest.candidateElements ?? [])
     .filter((e: Element) => e.kind === "entity" && e.type === "core.learning")
     .map((e: Element) => ({ key: e.extensions?.[AIDLC_EXTENSION]?.key, ...(e.attributes as any) }));
   return {
     pending: true, proposal: file, proposedAt: latest.proposedAt, intent: latest.aidlc?.intent,
-    request: (await exists(request)) ? `${LEARNING_STAGE}.json` : null, learnings,
+    request: requestRef, learnings,
   };
 }
 
@@ -991,7 +1004,8 @@ export async function main(argv: string[]): Promise<number> {
       inputs: flags.get("inputs")?.split(",").map((s) => s.trim()).filter(Boolean),
       maxFiles: flags.get("max-files") ? Number(flags.get("max-files")) : undefined,
     });
-    const requestPath = join(proposalsDir, "requests", `code-generation-${built.request.aidlc.unit}.json`);
+    // 依頼は intent ごとのフォルダに置く（#71）。--intent が無ければ requests/ の直下
+    const requestPath = join(proposalsDir, "requests", ...(built.request.aidlc.intent ? [built.request.aidlc.intent] : []), `code-generation-${built.request.aidlc.unit}.json`);
     await mkdir(dirname(requestPath), { recursive: true });
     await writeFile(requestPath, `${JSON.stringify(built.request, null, 2)}\n`);
     const { path, proposal } = await propose(ledger, built.request, proposalsDir);

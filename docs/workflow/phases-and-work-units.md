@@ -31,7 +31,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 
 構想フェーズ（K1.1〜K1.3）の提案は、承認時にまとめて採択します。後のステージの要求は、前のステージの要求を`extends`で取り込みます。そのため、採択前のGoalを`key`で参照でき、最後の要求（K1.3）が構想フェーズのすべての要素を持ちます。K1.1・K1.2の要求は`adoptedWith: approval-handoff`を持ち、単独では採択されません。
 
-採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。差し戻しの後にステージを直したら、ゲートの前に提案し直します。直したあと提案し直さずに承認したステージは、`needs_reapproval`として知らせます（差し戻し前の提案は差し戻され、承認の後の提案はまだ承認されていないため、どちらも採択しません）。`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに呼びます。学びの振り返りの提案は、次のintentの構想の提案に取り込まれ、そのゲートの承認で一緒に採択されます（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)）。
+提案の依頼は`koukemo/proposals/requests/<intent>/<ステージ>.json`に、intentごとに分けて置きます（`<intent>`はintentの名前）。前のintentの学びの依頼は、`koukemo-ledger seeds`が示す相対パス（`../<前のintent>/koukemo-learning-review.json`）で取り込みます（#71）。採択は`aidlc koukemo-ledger adopt-approved`が行います。AI-DLCの監査記録で、提案の後の最初のゲートの結果が承認だった提案だけを採択し、差し戻された提案は採択しません（[ADR-0005](../adr/0005-adopt-on-audited-approval.md)）。差し戻しの後にステージを直したら、ゲートの前に提案し直します。直したあと提案し直さずに承認したステージは、`needs_reapproval`として知らせます（差し戻し前の提案は差し戻され、承認の後の提案はまだ承認されていないため、どちらも採択しません）。`state-init`（再開時）、`requirements-analysis`・`koukemo-decision-capture`・`code-generation`・`build-and-test`・`observability-setup`・`feedback-optimization`・`koukemo-learning-review`の始めに呼びます。学びの振り返りの提案は、次のintentの構想の提案に取り込まれ、そのゲートの承認で一緒に採択されます（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)）。
 
 フェーズ4の学びは、次の意図（intent）のフェーズ1へ戻る入力になります。これで改善の輪が閉じます。
 
@@ -88,7 +88,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 実現方法 | 追記：`intent-capture` |
 | 入力 | `intent-statement` |
 | 成果物 | `koukemo-goal-intent-map`（Goalごとに受益者、範囲、時間軸。Intentごとに解釈するGoal、動機、優先、解釈、譲れない条件。各行に上流と同じ出典タグ） |
-| 台帳への提案 | Goal, Intent, `interprets`（Intent→Goal）。要求は`koukemo/proposals/requests/intent-capture.json` |
+| 台帳への提案 | Goal, Intent, `interprets`（Intent→Goal）。要求は`koukemo/proposals/requests/<intent>/intent-capture.json` |
 | 人の判断 | Goalが「解決方法」になっていないか。`intent-capture`の承認ゲートで確かめてもらう |
 | 実装 | 手順6（完了の報告）の前に成果物と提案を作り、手順7（承認の依頼）の前にGoalの一覧と確認の問いを足す。テンプレート`memory/templates/koukemo-goal-intent-map.md` |
 | 注意 | 上流の`claim-sources`センサーがこの成果物も調べるので、`## Assumptions & Open Questions`の節と、各行の出典タグが要る。制約はK0.2・K2.1で扱い、ここでは提案しない |
@@ -100,7 +100,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | 各Goalの達成を、何をどう観測して判定するかを決める |
 | 実現方法 | 追記：`scope-definition` |
 | 成果物 | `koukemo-success-criteria`（Goalごとの判定基準、観測の方法、観測の主体、必要度。観測可能にできなかった点） |
-| 台帳への提案 | Criterion, `has_criterion`（Goal→Criterion）。要求は`koukemo/proposals/requests/scope-definition.json`で、K1.1の要求を`extends`で取り込む |
+| 台帳への提案 | Criterion, `has_criterion`（Goal→Criterion）。要求は`koukemo/proposals/requests/<intent>/scope-definition.json`で、K1.1の要求を`extends`で取り込む |
 | 完了の条件 | すべてのGoalに一つ以上の判定基準がある。要求の`requires`で道具が確かめる（満たさなければ`REQUEST_INCOMPLETE`） |
 | 実装 | 手順5（完了の報告）の前に成果物と提案を作り、手順6（承認の依頼）の前にGoalごとの判定基準を示す。テンプレート`memory/templates/koukemo-success-criteria.md` |
 | 注意 | Core 0.2のCriterionに観測の主体の属性はないので、`method`の文に含める |
@@ -112,7 +112,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | 進める・進めないを、退けた案と見直す条件つきで記録する |
 | 実現方法 | 追記：`approval-handoff` |
 | 成果物 | `koukemo-go-decision`（問い、選んだ案、「やらない」を含む退けた案、根拠、結果、見直す条件） |
-| 台帳への提案 | Decision, Option, `considers`・`selects`（Decision→Option）、`addresses`（Decision→Goal）。要求は`koukemo/proposals/requests/approval-handoff.json`で、K1.2の要求を`extends`で取り込むため、構想フェーズのすべての要素が1つの提案にまとまる |
+| 台帳への提案 | Decision, Option, `considers`・`selects`（Decision→Option）、`addresses`（Decision→Goal）。要求は`koukemo/proposals/requests/<intent>/approval-handoff.json`で、K1.2の要求を`extends`で取り込むため、構想フェーズのすべての要素が1つの提案にまとまる |
 | 完了の条件 | Decisionが案を選び、Goalに向いている（`requires`で`selects`と`addresses`を確かめる） |
 | 人の判断 | 承認ゲートそのもの。承認時にK1.1〜K1.3の提案をまとめて採択する（採択の仕組みはR2.5） |
 | 実装 | 手順5（完了の報告）の前に成果物と提案を作り、手順6（承認の依頼）の前に判断の要約とまとめた提案のパスを示す。テンプレート`memory/templates/koukemo-go-decision.md` |
@@ -130,7 +130,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 目的 | 各要求がどのGoalに仕えるかを明示する |
 | 実現方法 | 追記：`requirements-analysis`（手順1の前に`adopt-approved`で構想のGoalを採択、手順11の前に接続と提案、手順12の前に報告） |
 | 成果物 | `koukemo-requirement-goal-links`（要求ごとのGoal、つながらない要求とその理由、要求のないGoal）。上流の`requirements`はそのまま |
-| 台帳への提案 | 上位の要求ID（`FR1`・`NFR1`。上流の`traceability.json`の変わらないID）ごとに`core.artifact`（`artifactKind: requirement`、`uri`は`requirements.md#FR1`）と、Goalへの`derived_from`。要求は`koukemo/proposals/requests/requirements-analysis.json` |
+| 台帳への提案 | 上位の要求ID（`FR1`・`NFR1`。上流の`traceability.json`の変わらないID）ごとに`core.artifact`（`artifactKind: requirement`、`uri`は`requirements.md#FR1`）と、Goalへの`derived_from`。要求は`koukemo/proposals/requests/<intent>/requirements-analysis.json` |
 | 完了の条件 | どのGoalにもつながらない要求が、理由つきで列挙されている。つながらない要求も提案に入れ、K3.3の点検が助言として挙げる |
 
 ### K2.2 設計判断の捕捉
@@ -142,7 +142,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 位置の理由 | 上流は、プラグインの新しいステージを同じフェーズの既存ステージより前に置けない（新しいステージはフェーズの最後に並ぶ。上流のRFC #1100）。`delivery-planning`に`requires_stage`を足すと、組み込みで落とされる。そのため、計画の後に置き、計画（`bolt-plan`）も入力にする |
 | 入力 | `requirements`、`unit-of-work`（必須）。あれば`decisions`（`domain-design`）、`contract-summary`、`bolt-plan`、`koukemo-go-decision`。承認済みのGoalは`aidlc koukemo-ledger list --type core.goal`で引く |
 | 成果物 | `koukemo-decision-log`（判断ごとに、問い、選んだ案、退けた案、根拠、影響、見直す条件） |
-| 台帳への提案 | Decision, Option, `considers`・`selects`、根拠のArtifact（文書）またはKnowledge（事実）と`supported_by`、承認済みのGoalへの`addresses`。要求は`koukemo/proposals/requests/koukemo-decision-capture.json` |
+| 台帳への提案 | Decision, Option, `considers`・`selects`、根拠のArtifact（文書）またはKnowledge（事実）と`supported_by`、承認済みのGoalへの`addresses`。要求は`koukemo/proposals/requests/<intent>/koukemo-decision-capture.json` |
 | レビュー | 上流の`aidlc-architecture-reviewer-agent`による助言型レビュー |
 | 人の判断 | 記録する判断の取捨。候補ごとに「記録する／しない」を質問ファイルで選んでもらう。小さすぎる判断は候補にしない |
 | 完了の条件 | 記録する判断がすべて案を選んでいる（`requires`） |
@@ -232,7 +232,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 実現方法 | 新ステージ：`koukemo-learning-review`（運用フェーズの最後。`feedback-optimization`の後） |
 | 入力 | K3.2の検証記録、K4.1の観測記録、上流の`feedback-loop`、K2.2の判断ログ、K1.2の判定基準、上流の学び（learnings）の記録、`koukemo-ledger trace`の結果 |
 | 成果物 | `koukemo-learning-review`（学び、根拠、確からしさ、次の意図の種、見直す判断） |
-| 台帳への提案 | `core.learning`（`insight`・`confidence`・`recommendedChange`）、根拠への`supported_by`（観測・成果物）と`derived_from`（検証）。人の選択に応じて、判断を今見直すなら新しいDecisionと`supersedes`、後で見直すなら既存の判断・Goalへの`triggers`。要求は`koukemo/proposals/requests/koukemo-learning-review.json` |
+| 台帳への提案 | `core.learning`（`insight`・`confidence`・`recommendedChange`）、根拠への`supported_by`（観測・成果物）と`derived_from`（検証）。人の選択に応じて、判断を今見直すなら新しいDecisionと`supersedes`、後で見直すなら既存の判断・Goalへの`triggers`。要求は`koukemo/proposals/requests/<intent>/koukemo-learning-review.json` |
 | 人の判断 | 学びごとに「次の意図の種にする／判断を今見直す／見直す印を付ける／学びとして残す／残さない」を質問ファイルで選ぶ |
 | 採択 | 要求に`adoptedWith: approval-handoff`を付ける。次のintentの`intent-capture`が`koukemo-ledger seeds`で採択待ちの学びを見つけて要求を`extends`で取り込み、そのintentの構想の承認で一緒に採択する。前のintentの監査記録は、選んでいるintentからは読めないため（[ADR-0006](../adr/0006-learnings-adopted-with-next-intent.md)、R4.3） |
 | 次の意図の種 | 学びの`recommendedChange`に`Seed:`で始めて書く。次の`intent-capture`が質問として示し、人が受け入れた種だけをGoalにして、学びから`triggers`でつなぐ。学びの提案には新しいGoalを入れない |

@@ -32,7 +32,9 @@ fragments:
      `desirable` otherwise.
    If a Goal cannot be given an observable criterion yet, still write the best
    criterion you can and list what is missing under `## Open Points`.
-3. Write `koukemo/proposals/requests/scope-definition.json` under the project
+3. Write `koukemo/proposals/requests/<intent>/scope-definition.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the project
    root, replacing any earlier one. It takes in the K1.1 request with
    `extends`, so it can refer to the Goals by their keys; `requires` makes the
    proposal fail unless every Goal has a criterion; `adoptedWith` keeps it from
@@ -54,7 +56,7 @@ fragments:
    }
    ```
 
-4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/scope-definition.json`.
+4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/scope-definition.json`.
    The proposal holds the K1.1 Goals and Intents as well, because the ideation
    proposals are adopted together after approval-handoff. On
    `REQUEST_INCOMPLETE`, add a criterion for each Goal it names; on

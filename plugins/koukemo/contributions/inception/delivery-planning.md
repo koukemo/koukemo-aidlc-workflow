@@ -15,7 +15,9 @@ fragments:
 
 ### Step (koukemo): Propose the plans (K2.3)
 
-Write `koukemo/proposals/requests/delivery-planning.json` under the project
+Write `koukemo/proposals/requests/<intent>/delivery-planning.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the project
 root, replacing any earlier one. One `core.plan` per Bolt in `bolt-plan.md`,
 keyed `P1`, `P2`, ... in Bolt order (attribute `actions`: the Bolt's name, its
 Units of Work and its Definition of Done in one or two sentences; add
@@ -37,7 +39,7 @@ because they are recorded there:
 }
 ```
 
-Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/delivery-planning.json`.
+Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/delivery-planning.json`.
 It does not change the ledger. On `REQUEST_INVALID` naming a Goal, the
 ideation proposal is not adopted yet: leave out the `pursues` relations, say
 so in one line and propose the plans alone. On `PROPOSAL_INVALID`, fix the

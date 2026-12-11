@@ -79,7 +79,9 @@ person changes it.
      criteria in `koukemo-success-criteria`.
    - **Consequences** and **Revisit Triggers** — triggers are observable
      conditions, such as a success criterion failing or a cost passing a limit.
-2. Write `koukemo/proposals/requests/approval-handoff.json` under the project
+2. Write `koukemo/proposals/requests/<intent>/approval-handoff.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the project
    root, replacing any earlier one. It takes in the K1.2 request with
    `extends` (which itself takes in K1.1), so this one proposal holds every
    ideation element. One `core.decision` (attributes `question`, `statement`
@@ -109,7 +111,7 @@ person changes it.
    }
    ```
 
-3. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/approval-handoff.json`.
+3. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/approval-handoff.json`.
    On `REQUEST_INCOMPLETE` or `PROPOSAL_INVALID`, fix the request and run it
    again. If an earlier request or the ledger is missing, say so in one line
    and continue: the decision document is still this stage's output.

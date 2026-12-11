@@ -107,7 +107,9 @@ decision comes from by its file name, such as `requirements.md` or
 
 ### Step 4: Propose to the Ledger
 
-Write `koukemo/proposals/requests/koukemo-decision-capture.json` under the
+Write `koukemo/proposals/requests/<intent>/koukemo-decision-capture.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the
 project root, replacing any earlier one. Per decision: one `core.decision`
 (attributes `question`, `statement` naming the selected option, `rationale`,
 `consequences`, `revisitTriggers` as a list), one `core.option` per option
@@ -143,7 +145,7 @@ adopted yet, which `koukemo-ledger list --type core.plan` shows.
 }
 ```
 
-Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/koukemo-decision-capture.json`.
+Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/koukemo-decision-capture.json`.
 It does not change the ledger. On `REQUEST_INCOMPLETE` or `PROPOSAL_INVALID`,
 fix the request and run it again. If the ledger is missing, say so in one line
 and continue: the decision log is still this stage's output. When the person

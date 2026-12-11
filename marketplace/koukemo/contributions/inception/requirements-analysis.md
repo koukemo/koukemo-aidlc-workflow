@@ -47,7 +47,9 @@ If the ledger is missing, say so in one line and continue.
    that serves no Goal goes under `## Unlinked Requirements` with the reason:
    a constraint imposed from outside, a quality every Goal needs, or a
    requirement that should be questioned.
-3. Write `koukemo/proposals/requests/requirements-analysis.json` under the
+3. Write `koukemo/proposals/requests/<intent>/requirements-analysis.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the
    project root, replacing any earlier one. One `core.artifact` per top-level
    requirement, keyed by its ID (attributes `artifactKind: "requirement"` and
    `uri` pointing at `requirements.md` with the ID as the fragment), and one
@@ -67,7 +69,7 @@ If the ledger is missing, say so in one line and continue.
    }
    ```
 
-4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/requirements-analysis.json`.
+4. Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/requirements-analysis.json`.
    It does not change the ledger. On `REQUEST_INVALID` naming a Goal, the
    ideation proposal is not adopted yet: leave out the `derived_from`
    relations, say so in one line and propose the requirements alone. On

@@ -119,7 +119,9 @@ comes from by its file name, such as `koukemo-observation-record.md` or
 
 ### Step 4: Propose to the Ledger
 
-Write `koukemo/proposals/requests/koukemo-learning-review.json` under the
+Write `koukemo/proposals/requests/<intent>/koukemo-learning-review.json` (`<intent>` is this intent's name, the `intents/<intent>/` segment of its
+record path, and the request's `aidlc.intent`; each intent keeps its own
+requests) under the
 project root, replacing any earlier one. Per learning: one `core.learning`
 (attributes `insight`, `confidence`, `recommendedChange`), with
 `supported_by` to each observation or artifact it rests on and `derived_from`
@@ -152,7 +154,7 @@ take this one in (see below):
 }
 ```
 
-Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/koukemo-learning-review.json`.
+Run `{{INVOKE}} koukemo-ledger propose koukemo/proposals/requests/<intent>/koukemo-learning-review.json`.
 It does not change the ledger. No gate follows this stage in this intent, and
 the next intent cannot read this intent's audit trail, so the proposal waits:
 the next intent's intent-capture takes this request in with `extends`
