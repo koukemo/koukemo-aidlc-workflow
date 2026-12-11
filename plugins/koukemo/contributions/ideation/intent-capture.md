@@ -17,6 +17,16 @@ fragments:
 
 ## fragment: before-step:2
 
+### Step (koukemo): Make sure the ledger exists (K0.1)
+
+Run `{{INVOKE}} koukemo-ledger ensure`. The ledger is normally prepared at
+state-init, but an intent made with `aidlc engine intent create` completes the
+initialization stages without running their steps. The command is idempotent:
+it creates the ledger at `koukemo/ledger` only when none exists. When it
+reports `created: true`, say in one line that the ledger was created here. If
+it fails, say so in one line with the error code and continue: a missing ledger
+must not block the workflow.
+
 ### Step (koukemo): Offer the learnings of the last review (K4.2)
 
 Run `{{INVOKE}} koukemo-ledger seeds`. When it reports `pending: true`, the

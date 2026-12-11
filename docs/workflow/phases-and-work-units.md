@@ -53,7 +53,7 @@ upstream: awslabs/aidlc-workflows v2.12.0
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | このプロジェクトのMorivyx台帳の場所を決め、初回は作成する |
-| 実現方法 | 追記：`state-init` |
+| 実現方法 | 追記：`state-init`。`intent-capture`の始めにも`ensure`を置く（`aidlc engine intent create`で作ったintentは、初期化のステージを手順を実行せずに済ませるため。#68） |
 | 入力 | ワークスペース検出の結果 |
 | 成果物 | `koukemo-ledger-manifest`（台帳と提案の場所、新規か再利用か、Morivyxのコミット、Schemaの版と検査値、Actor、検証結果） |
 | 台帳への記録 | Actor（人、AI）。台帳を作るときに直接書く。Context（対象リポジトリ、信頼境界）はK0.2で提案する |

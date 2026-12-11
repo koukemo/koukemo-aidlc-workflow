@@ -40,3 +40,4 @@ ideation/approval-handoff	aidlc koukemo-ledger disclosure
 ideation/approval-handoff	  - koukemo-disclosure-boundary
 construction/code-generation	  - koukemo-disclosure
 construction/build-and-test	  - koukemo-disclosure
+ideation/intent-capture	Make sure the ledger exists (K0.1)
